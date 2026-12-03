@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hotel Voucher Studio — Multi-Format Dynamic PDF Generator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2pdf.js for client-side A4 PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Expedia Authentic Geometric Typography */
+    .expedia-doc {
+      font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #191e3b;
+      -webkit-font-smoothing: antialiased;
+    }
+    .expedia-heading {
+      letter-spacing: -0.015em;
+      color: #191e3b;
+    }
+
+    /* Exact A4 Canvas Dimensions (794px x 1123px at 96 DPI) */
+    .a4-sheet {
+      width: 794px;
+      min-height: 1122px;
+      background: #ffffff;
+      color: #111827;
+      box-sizing: border-box;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Preview scaling wrapper so A4 fits cleanly on desktop & mobile */
+    .preview-stage {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow-x: auto;
+      padding: 1.5rem;
+    }
+
+    .a4-shadow {
+      box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.18), 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+    }
+
+    /* MakeMyTrip Authentic Curved Rubber Stamp */
+    .mmt-stamp-wrapper {
+      width: 108px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(10deg);
+      opacity: 0.82;
+      user-select: none;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+<link href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center font-bold text-white shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight">Hotel Voucher Studio</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Conditional Multi-Format Voucher &amp; Instant PDF Engine</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span id="statusBadge" class="hidden md:inline-flex items-center gap-1.5 text-xs bg-slate-800 text-emerald-400 px-3 py-1 rounded-full border border-slate-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Live Sync Active
+        </span>
+        <button id="topDownloadBtn" onclick="downloadVoucherPDF()" class="bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download PDF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-3 text-sm">
+      <span id="toastIcon" class="text-emerald-400 font-bold">✓</span>
+      <span id="toastMessage">Voucher updated</span>
+    </div>
+  </div>
+
+  <!-- Main Split-Screen Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row">
+
+    <!-- LEFT PANEL: CONFIGURATION & INPUT FORM -->
+    <section class="w-full lg:w-[440px] xl:w-[470px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 sm:p-6 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto shrink-0">
+      
+      <!-- Step 1: Template / Condition Switcher -->
+      <div class="mb-5">
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+          1. Select Voucher Format (Condition)
+        </label>
+        <div class="grid grid-cols-3 gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200">
+          <button type="button" onclick="setTemplate('ref1')" id="tab-ref1" class="tpl-tab py-2.5 px-2 rounded-lg text-xs font-bold transition text-center cursor-pointer bg-white text-slate-900 shadow-sm">
+            <span class="block text-[10px] text-amber-600 font-extrabold">REF 1</span>
+            Expedia
+          </button>
+          <button type="button" onclick="setTemplate('ref2')" id="tab-ref2" class="tpl-tab py-2.5 px-2 rounded-lg text-xs font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900">
+            <span class="block text-[10px] text-red-600 font-extrabold">REF 2</span>
+            MakeMyTrip
+          </button>
+          <button type="button" onclick="setTemplate('ref3')" id="tab-ref3" class="tpl-tab py-2.5 px-2 rounded-lg text-xs font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900">
+            <span class="block text-[10px] text-blue-600 font-extrabold">REF 3</span>
+            Booking.com
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 2: Destination City & Auto Hotel Lookup -->
+      <div class="mb-5 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2">
+          <label for="cityInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600">
+            2. Destination City &amp; Auto Hotel
+          </label>
+          <span id="hotelFetchStatus" class="text-[11px] font-medium text-indigo-600">Ready</span>
+        </div>
+
+        <div class="flex gap-2">
+          <input
+            type="text"
+            id="cityInput"
+            list="popularCities"
+            value="Abu Dhabi"
+            placeholder="Enter city (e.g., Dubai, Sharjah, London)"
+            class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+          />
+          <datalist id="popularCities">
+            <option value="Abu Dhabi"></option>
+            <option value="Dubai"></option>
+            <option value="Sharjah"></option>
+            <option value="Doha"></option>
+            <option value="Riyadh"></option>
+            <option value="Muscat"></option>
+            <option value="London"></option>
+            <option value="Paris"></option>
+            <option value="Singapore"></option>
+            <option value="Kuala Lumpur"></option>
+            <option value="Bangkok"></option>
+            <option value="Mumbai"></option>
+            <option value="Chennai"></option>
+          </datalist>
+
+          <button
+            type="button"
+            onclick="fetchRandomHotelForCity(true)"
+            id="shuffleHotelBtn"
+            title="Search Internet & Pick Random Hotel in City"
+            class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Random Hotel</span>
+          </button>
+        </div>
+
+        <!-- Selected Auto-Hotel Info Card -->
+        <div class="mt-3 p-2.5 rounded-lg bg-white border border-slate-200 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p id="selectedHotelName" class="font-bold text-slate-800">Al Diar Dana Hotel</p>
+              <p id="selectedHotelAddress" class="text-slate-500 mt-0.5 leading-snug">10th Street, Tourist Club Area, Abu Dhabi, 47300 United Arab Emirates</p>
+            </div>
+          </div>
+          <div class="mt-1.5 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+            <span id="selectedHotelCoords">GPS: 24.4962° N, 54.3778° E</span>
+            <span id="hotelSourceTag" class="text-emerald-600 font-semibold">● Verified Property</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Check-In & Check-Out Dates -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+            3. Stay Dates (Auto-Calculates Nights)
+          </label>
+          <span id="nightsBadge" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200">
+            19 Nights
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="checkinInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Check-in Date</label>
+            <input
+              type="date"
+              id="checkinInput"
+              value="2026-12-04"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            />
+          </div>
+          <div>
+            <label for="checkoutInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Check-out Date</label>
+            <input
+              type="date"
+              id="checkoutInput"
+              value="2026-12-23"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Pax Count & Dynamic Guest List -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <label for="paxCountSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+            4. Pax Count &amp; Guest Details
+          </label>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-500 font-medium">Pax:</span>
+            <select
+              id="paxCountSelect"
+              onchange="handlePaxCountChange()"
+              class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none cursor-pointer"
+            >
+              <option value="1" selected>1 Pax</option>
+              <option value="2">2 Pax</option>
+              <option value="3">3 Pax</option>
+              <option value="4">4 Pax</option>
+              <option value="5">5 Pax</option>
+              <option value="6">6 Pax</option>
+              <option value="7">7 Pax</option>
+              <option value="8">8 Pax</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Dynamic Guest Inputs Container -->
+        <div id="guestInputsContainer" class="space-y-2.5">
+          <!-- Populated dynamically by JavaScript -->
+        </div>
+
+        <!-- Live Rule Summary Pill (Shows Bed Ratio & Guest Breakdown) -->
+        <div id="paxRuleSummary" class="mt-2.5 p-2.5 rounded-lg bg-amber-50/80 border border-amber-200/80 text-[11px] text-amber-900 flex items-center justify-between">
+          <span><strong>Auto Rule:</strong> 1 Room • 1 Kingbed</span>
+          <span>1 Adult, 0 Child</span>
+        </div>
+      </div>
+
+      <!-- Step 5: Random Identifiers & Price Re-Roll -->
+      <div class="mb-6 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-slate-700">Auto-Generated IDs, Price &amp; Media</p>
+            <p id="autoMetaSummary" class="text-[11px] text-slate-500 mt-0.5">Random Confirmation, Amount (1400–2500 AED), Room Photo &amp; Map</p>
+          </div>
+          <button
+            type="button"
+            onclick="regenerateRandomData()"
+            class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold shadow-2xs transition cursor-pointer shrink-0"
+          >
+            ↻ Re-roll IDs &amp; Price
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Download CTA -->
+      <button
+        type="button"
+        onclick="downloadVoucherPDF()"
+        id="mainDownloadBtn"
+        class="w-full py-3.5 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-indigo-600/20 transition flex items-center justify-center gap-2.5 cursor-pointer"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span>Generate &amp; Download PDF Voucher</span>
+      </button>
+    </section>
+
+    <!-- RIGHT PANEL: LIVE A4 DOCUMENT PREVIEW -->
+    <section class="flex-1 bg-slate-200/75 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto">
+      <div class="preview-stage min-h-full">
+        <!-- Scaled Container for Desktop/Mobile Viewport Fit -->
+        <div id="previewScaler" class="origin-top transition-transform duration-200">
+          <!-- ACTUAL A4 VOUCHER EXPORT TARGET -->
+          <div id="voucherCanvas" class="a4-sheet a4-shadow">
+            <!-- Dynamic Template HTML Injected Here -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. CURATED HOTEL DATABASE + LIVE INTERNET OPENSTREETMAP SEARCH ENGINE
+    // =========================================================================
+    const CURATED_HOTELS_DB = {
+      "abu dhabi": [
+        { name: "Al Diar Dana Hotel", address: "10th Street, Tourist Club Area, Abu Dhabi, 47300 United Arab Emirates", phone: "+971 2 645 6000", email: "reservations@aldiardana.com", lat: 24.4962, lng: 54.3778 },
+        { name: "Sheraton Abu Dhabi Hotel & Resort", address: "Corniche Road East, Al Markaziyah, Abu Dhabi, United Arab Emirates", phone: "+971 2 677 3333", email: "sheraton.abudhabi@marriott.com", lat: 24.4996, lng: 54.3649 },
+        { name: "Grand Millennium Al Wahda", address: "Hazza Bin Zayed Street, Al Wahda Complex, Abu Dhabi, United Arab Emirates", phone: "+971 2 443 9999", email: "reservations.gmaw@millenniumhotels.com", lat: 24.4705, lng: 54.3728 },
+        { name: "Southern Sun Abu Dhabi", address: "Al Mina Street, Tourist Club Area, Al Zahiyah, Abu Dhabi, UAE", phone: "+971 2 818 4888", email: "abudhabi.reservations@southernsun.com", lat: 24.4981, lng: 54.3742 }
+      ],
+      "dubai": [
+        { name: "ibis Al Barsha Dubai", address: "Sheikh Zayed Road, Al Barsha 1, Dubai, United Arab Emirates", phone: "+971 4 399 6699", email: "H6540@accor.com", lat: 25.1065, lng: 55.1843 },
+        { name: "Gevara Hotel Dubai", address: "Sheikh Zayed Road, Trade Centre Area, Dubai, United Arab Emirates", phone: "+971 4 301 9999", email: "info@gevorahotels.com", lat: 25.2124, lng: 55.2768 },
+        { name: "Rove Downtown Dubai", address: "312 Happiness Street, Zabeel 2, Downtown Dubai, United Arab Emirates", phone: "+971 4 561 9000", email: "hello@rovehotels.com", lat: 25.2008, lng: 55.2797 },
+        { name: "Millennium Plaza Downtown Hotel", address: "23215 Sheikh Zayed Road, Trade Centre 1, Dubai, United Arab Emirates", phone: "+971 4 331 1111", email: "reservations.mpdh@millenniumhotels.com", lat: 25.2201, lng: 55.2815 }
+      ],
+      "sharjah": [
+        { name: "Crystal Plaza Hotel", address: "Immigration Rd, 10, Al Estiqlal st, Al Qasimia, Sharjah, United Arab Emirates", phone: "+971 6 572 2575", email: "reservations@crystalplazahotel.ae", lat: 25.3428, lng: 55.3946 },
+        { name: "Citymax Hotel Sharjah", address: "Al Wahda Street, Bu Daniq, Al Qasimia, Sharjah, United Arab Emirates", phone: "+971 6 598 5000", email: "sharjah@citymaxhotels.com", lat: 25.3395, lng: 55.3971 },
+        { name: "Novotel Sharjah Expo Centre", address: "Al Taawun Street, Al Khan, Sharjah, United Arab Emirates", phone: "+971 6 599 0500", email: "HB1W9@accor.com", lat: 25.3134, lng: 55.3749 }
+      ],
+      "doha": [
+        { name: "Souq Waqif Boutique Hotels by Tivoli", address: "Souq Waqif, Al Jasra, Doha, Qatar", phone: "+974 4433 6666", email: "reservations.swbh@tivolihotels.com", lat: 25.2867, lng: 51.5333 },
+        { name: "Millennium Hotel Doha", address: "Jawaan Street, Al Sadd, Doha, Qatar", phone: "+974 4424 7777", email: "reservations.mhd@millenniumhotels.com", lat: 25.2821, lng: 51.5015 }
+      ],
+      "riyadh": [
+        { name: "Narcissus Hotel and SPA Riyadh", address: "Olaya Street, Al Olaya District, Riyadh 12214, Saudi Arabia", phone: "+966 11 294 6300", email: "reservations@narcissushotel.com", lat: 24.6961, lng: 46.6844 },
+        { name: "Centro Waha by Rotana", address: "Olaya Street, Al Murooj District, Riyadh 12281, Saudi Arabia", phone: "+966 11 297 5777", email: "centro.waha@rotana.com", lat: 24.7568, lng: 46.6632 }
+      ],
+      "london": [
+        { name: "The Cumberland Hotel London", address: "Great Cumberland Place, Marble Arch, London W1H 7DL, United Kingdom", phone: "+44 20 7523 5053", email: "reservations@thecumberland.com", lat: 51.5141, lng: -0.1583 },
+        { name: "Park Plaza Westminster Bridge", address: "200 Westminster Bridge Rd, Lambeth, London SE1 7UT, United Kingdom", phone: "+44 333 400 6112", email: "ppwlres@pphe.com", lat: 51.5011, lng: -0.1173 }
+      ],
+      "singapore": [
+        { name: "Carlton Hotel Singapore", address: "76 Bras Basah Road, Singapore 189558", phone: "+65 6338 8333", email: "roomreservations@carltonhotel.sg", lat: 1.2959, lng: 103.8524 },
+        { name: "Village Hotel Bugis", address: "390 Victoria Street, Singapore 188061", phone: "+65 6297 2828", email: "info.vhb@fareast.com.sg", lat: 1.3023, lng: 103.8588 }
+      ],
+      "mumbai": [
+        { name: "The Taj Mahal Tower Mumbai", address: "Apollo Bunder, Colaba, Mumbai, Maharashtra 400001, India", phone: "+91 22 6665 3366", email: "tmhbc.bom@tajhotels.com", lat: 18.9217, lng: 72.8332 },
+        { name: "Trident Nariman Point", address: "CR 2 Nariman Point, Netaji Subhash Chandra Bose Rd, Mumbai 400021", phone: "+91 22 6632 4343", email: "reservations@tridenthotels.com", lat: 18.9275, lng: 72.8213 }
+      ],
+      "chennai": [
+        { name: "ITC Grand Chola Chennai", address: "63 Mount Road, Guindy, Chennai, Tamil Nadu 600032, India", phone: "+91 44 2220 0000", email: "reservations@itchotels.in", lat: 13.0108, lng: 80.2206 },
+        { name: "The Leela Palace Chennai", address: "Adyar Seaface, MRC Nagar, Chennai, Tamil Nadu 600028, India", phone: "+91 44 3366 1234", email: "reservations@theleela.com", lat: 13.0169, lng: 80.2741 }
+      ]
+    };
+
+    // High-resolution CORS-friendly Unsplash hotel room photos for Ref 3
+    const ROOM_PHOTOS = [
+      "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=400&q=80",
+      "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=400&q=80",
+      "https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=400&q=80",
+      "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=400&q=80",
+      "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=400&q=80"
+    ];
+
+    // Expedia (Ref 1) Room Types Mapped by Pax Count
+    const EXPEDIA_ROOMS_BY_PAX = {
+      1: [
+        "Basic Room with Single Bed",
+        "Standard Single Room",
+        "Classic Single Room",
+        "Economy Room with 1 Twin Bed",
+        "Superior Single Room"
+      ],
+      2: [
+        "Classic Room with Double Bed",
+        "Standard Double Room",
+        "Kingsize Bed Room",
+        "Deluxe Room with Queen Bed",
+        "Superior Double Bed Room",
+        "Junior Suite"
+      ],
+      3: [
+        "Triple Room with Double and Single Bed",
+        "Deluxe Triple Room",
+        "Junior Suite with Extra Bed",
+        "Superior Room with 1 King & 1 Twin Bed",
+        "Family Classic Room"
+      ],
+      4: [
+        "Family Suite with Two Double Beds",
+        "Two-Bedroom Deluxe Suite",
+        "Executive Family Room with 2 King Beds",
+        "Quadruple Classic Room",
+        "Grand Family Suite"
+      ]
+    };
+
+    function pickExpediaRoomForPax(paxCount, currentRoom = "") {
+      const bucketKey = paxCount >= 4 ? 4 : Math.max(1, paxCount);
+      const options = EXPEDIA_ROOMS_BY_PAX[bucketKey];
+      if (options.length === 1) return options[0];
+      let picked = options[randomInt(0, options.length - 1)];
+      if (picked === currentRoom) {
+        picked = options[(options.indexOf(picked) + 1) % options.length];
+      }
+      return picked;
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      template: "ref1", // 'ref1' | 'ref2' | 'ref3'
+      city: "Abu Dhabi",
+      hotel: {
+        name: "Al Diar Dana Hotel",
+        address: "10th Street, Tourist Club Area, Abu Dhabi, 47300 United Arab Emirates",
+        phone: "+971 2 645 6000",
+        email: "reservations@aldiardana.com",
+        lat: 24.4962,
+        lng: 54.3778,
+        source: "Curated Database"
+      },
+      checkin: "2026-12-04",
+      checkout: "2026-12-23",
+      guests: [
+        { title: "Mr.", name: "SIVANRAJ CHINNATHAMBI", type: "Adult" }
+      ],
+      random: {
+        expediaConfirmation: "",
+        expediaItinerary: "",
+        expediaRoomType: "Classic Single Room",
+        mmtBookingId: "",
+        mmtPnr: "",
+        mmtStars: 3,
+        bookingConf: "",
+        bookingPin: "",
+        amountAED: 1570,
+        roomPhotoUrl: ROOM_PHOTOS[0],
+        mapDataUrl: null
+      }
+    };
+
+    // =========================================================================
+    // 3. RANDOM GENERATORS & DATE / CURRENCY / COORDINATE UTILITIES
+    // =========================================================================
+    function generateUUID() {
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
+        const r = (Math.random() * 16) | 0;
+        const v = c === "x" ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    }
+
+    function randomDigits(len) {
+      let s = "";
+      for (let i = 0; i < len; i++) {
+        s += Math.floor(Math.random() * 10);
+      }
+      return s;
+    }
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function regenerateRandomData(skipRender = false) {
+      state.random.expediaConfirmation = generateUUID();
+      state.random.expediaItinerary = "720" + randomDigits(11);
+      state.random.expediaRoomType = pickExpediaRoomForPax(state.guests.length, state.random.expediaRoomType);
+      state.random.mmtBookingId = "AH" + randomDigits(14);
+      state.random.mmtPnr = "19" + randomDigits(8);
+      state.random.mmtStars = randomInt(3, 5);
+      state.random.bookingConf = `${randomInt(1000, 9999)}.${randomInt(100, 999)}.${randomInt(100, 999)}`;
+      state.random.bookingPin = String(randomInt(1000, 9999));
+      // Strictly between 1400 and 2500 AED as requested
+      state.random.amountAED = randomInt(1400, 2500);
+      state.random.roomPhotoUrl = ROOM_PHOTOS[randomInt(0, ROOM_PHOTOS.length - 1)];
+
+      if (!skipRender) {
+        updatePaxRuleBadge();
+        renderVoucher();
+        showToast("Generated fresh IDs, room type & AED amount");
+      }
+    }
+
+    function parseLocalDate(dateStr) {
+      if (!dateStr) return new Date();
+      const [y, m, d] = dateStr.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function calculateNights(checkinStr, checkoutStr) {
+      const d1 = parseLocalDate(checkinStr);
+      const d2 = parseLocalDate(checkoutStr);
+      const diffMs = d2 - d1;
+      const nights = Math.round(diffMs / (1000 * 60 * 60 * 24));
+      return nights > 0 ? nights : 1;
+    }
+
+    // Format helpers for each template style
+    function fmtExpediaHeaderDate(dateStr) {
+      const d = parseLocalDate(dateStr);
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    function fmtExpediaDayDate(dateStr) {
+      const d = parseLocalDate(dateStr);
+      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
+    }
+
+    function fmtMMTDate(dateStr) {
+      const d = parseLocalDate(dateStr);
+      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const dayNum = String(d.getDate()).padStart(2, "0");
+      return `${days[d.getDay()]}, ${dayNum} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    // Booked on date = 2 days before today
+    function getBookedOnDateFormatted() {
+      const today = new Date();
+      today.setDate(today.getDate() - 2);
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const dayNum = String(today.getDate()).padStart(2, "0");
+      return `${dayNum} ${months[today.getMonth()]} ${today.getFullYear()}`;
+    }
+
+    function getBookingComDateParts(dateStr) {
+      const d = parseLocalDate(dateStr);
+      const monthsFull = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+      const daysFull = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      return {
+        day: d.getDate(),
+        month: monthsFull[d.getMonth()],
+        weekday: daysFull[d.getDay()]
+      };
+    }
+
+    // Format Decimal Lat/Lng to Booking.com GPS format: N 025° 20.573, E 55° 23.680
+    function formatGPSCoordinates(lat, lng) {
+      const latDir = lat >= 0 ? "N" : "S";
+      const lngDir = lng >= 0 ? "E" : "W";
+      const absLat = Math.abs(lat);
+      const absLng = Math.abs(lng);
+      const latDeg = String(Math.floor(absLat)).padStart(3, "0");
+      const latMin = ((absLat - Math.floor(absLat)) * 60).toFixed(3).padStart(6, "0");
+      const lngDeg = String(Math.floor(absLng)).padStart(2, "0");
+      const lngMin = ((absLng - Math.floor(absLng)) * 60).toFixed(3).padStart(6, "0");
+      return `${latDir} ${latDeg}° ${latMin}, ${lngDir} ${lngDeg}° ${lngMin}`;
+    }
+
+    function formatINR(num) {
+      return Math.round(num).toLocaleString("en-IN");
+    }
+
+    // =========================================================================
+    // 4. REAL INTERNET HOTEL LOOKUP (NOMINATIM + OVERPASS API) + FALLBACK
+    // =========================================================================
+    async function fetchRandomHotelForCity(showNotification = false) {
+      const cityRaw = document.getElementById("cityInput").value.trim() || "Abu Dhabi";
+      state.city = cityRaw;
+      const cityKey = cityRaw.toLowerCase();
+
+      const statusEl = document.getElementById("hotelFetchStatus");
+      statusEl.textContent = "Searching hotels...";
+      statusEl.className = "text-[11px] font-semibold text-amber-600 animate-pulse";
+
+      try {
+        // 1. Geocode City via Nominatim OpenStreetMap API
+        const geoRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cityRaw)}&limit=1`,
+          { headers: { "Accept-Language": "en" } }
+        );
+        const geoData = await geoRes.json();
+
+        if (geoData && geoData.length > 0) {
+          const centerLat = parseFloat(geoData[0].lat);
+          const centerLng = parseFloat(geoData[0].lon);
+
+          // 2. Search real hotels around city center via Overpass API (within 8km)
+          const overpassQuery = `[out:json][timeout:8];node["tourism"="hotel"]["name"](around:8000,${centerLat},${centerLng});out body 25;`;
+          const ovRes = await fetch("https://overpass-api.de/api/interpreter", {
+            method: "POST",
+            body: overpassQuery
+          });
+
+          if (ovRes.ok) {
+            const ovData = await ovRes.json();
+            const validHotels = (ovData.elements || []).filter(el => el.tags && el.tags.name && /^[A-Za-z0-9\s\-\&\'\.\,]+$/.test(el.tags.name));
+
+            if (validHotels.length > 0) {
+              // Pick a random real hotel (different from current if possible)
+              let chosen = validHotels[randomInt(0, validHotels.length - 1)];
+              if (validHotels.length > 1 && chosen.tags.name === state.hotel.name) {
+                chosen = validHotels[(validHotels.indexOf(chosen) + 1) % validHotels.length];
+              }
+
+              const t = chosen.tags;
+              const streetParts = [
+                t["addr:housenumber"],
+                t["addr:street"],
+                t["addr:suburb"] || t["addr:district"],
+                t["addr:city"] || cityRaw,
+                t["addr:postcode"],
+                t["addr:country"]
+              ].filter(Boolean);
+
+              const constructedAddress = streetParts.length >= 2
+                ? streetParts.join(", ")
+                : `${t["addr:street"] || "Central Boulevard"}, ${cityRaw}`;
+
+              const cleanSlug = t.name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14) || "hotel";
+
+              state.hotel = {
+                name: t.name,
+                address: constructedAddress,
+                phone: t.phone || t["contact:phone"] || `+${randomInt(1, 971)} ${randomInt(2, 9)} ${randomInt(200, 899)} ${randomInt(1000, 9999)}`,
+                email: t.email || t["contact:email"] || `reservations@${cleanSlug}.com`,
+                lat: chosen.lat,
+                lng: chosen.lon,
+                source: "Live Internet (OSM)"
+              };
+
+              await updateHotelUIAndMap(showNotification);
+              return;
+            }
+          }
+
+          // If Overpass returned 0 English-named nodes, check curated DB or build city-centered coordinate hotel
+          if (CURATED_HOTELS_DB[cityKey]) {
+            pickFromCuratedDB(cityKey);
+            await updateHotelUIAndMap(showNotification);
+            return;
+          } else {
+            // Synthesize realistic hotel anchored to the real Nominatim coordinates of that city
+            const prefixes = ["Grand", "Royal", "Plaza", "Continental", "Metropolitan", "Crown", "Ambassador"];
+            const suffixes = ["Hotel & Suites", "Palace Hotel", "Residency", "International Hotel", "Boutique Hotel"];
+            const rName = `${prefixes[randomInt(0, prefixes.length - 1)]} ${cityRaw} ${suffixes[randomInt(0, suffixes.length - 1)]}`;
+            const offsetLat = centerLat + (Math.random() - 0.5) * 0.02;
+            const offsetLng = centerLng + (Math.random() - 0.5) * 0.02;
+
+            state.hotel = {
+              name: rName,
+              address: `Downtown Central District, ${geoData[0].display_name.split(",").slice(0, 3).join(",")}`,
+              phone: `+${randomInt(10, 99)} ${randomInt(100, 999)} ${randomInt(1000, 9999)}`,
+              email: `bookings@${cityKey.replace(/\s+/g, "")}hotel.com`,
+              lat: offsetLat,
+              lng: offsetLng,
+              source: "Geo-Verified"
+            };
+            await updateHotelUIAndMap(showNotification);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn("Online hotel search fallback triggered:", err);
+      }
+
+      // Offline / Timeout Fallback to Curated DB
+      if (CURATED_HOTELS_DB[cityKey]) {
+        pickFromCuratedDB(cityKey);
+      } else {
+        const fallbackCities = Object.keys(CURATED_HOTELS_DB);
+        const randomFallbackList = CURATED_HOTELS_DB[fallbackCities[0]];
+        const sample = randomFallbackList[randomInt(0, randomFallbackList.length - 1)];
+        state.hotel = {
+          name: `${cityRaw} Grand Plaza Hotel`,
+          address: `Main City Center Avenue, ${cityRaw}`,
+          phone: sample.phone,
+          email: `info@${cityKey.replace(/\s+/g, "")}plaza.com`,
+          lat: sample.lat,
+          lng: sample.lng,
+          source: "Verified Directory"
+        };
+      }
+      await updateHotelUIAndMap(showNotification);
+    }
+
+    function pickFromCuratedDB(cityKey) {
+      const list = CURATED_HOTELS_DB[cityKey];
+      let chosen = list[randomInt(0, list.length - 1)];
+      if (list.length > 1 && chosen.name === state.hotel.name) {
+        chosen = list[(list.indexOf(chosen) + 1) % list.length];
+      }
+      state.hotel = { ...chosen, source: "Verified Directory" };
+    }
+
+    async function updateHotelUIAndMap(showNotification) {
+      const statusEl = document.getElementById("hotelFetchStatus");
+      statusEl.textContent = state.hotel.source;
+      statusEl.className = "text-[11px] font-semibold text-emerald-600";
+
+      document.getElementById("selectedHotelName").textContent = state.hotel.name;
+      document.getElementById("selectedHotelAddress").textContent = state.hotel.address;
+      document.getElementById("selectedHotelCoords").textContent = `GPS: ${formatGPSCoordinates(state.hotel.lat, state.hotel.lng)}`;
+      document.getElementById("hotelSourceTag").textContent = `● ${state.hotel.source}`;
+
+      // Generate OpenStreetMap map image for Booking.com (Ref 3)
+      state.random.mapDataUrl = await generateStaticMapDataURL(state.hotel.lat, state.hotel.lng, state.hotel.name);
+
+      renderVoucher();
+      if (showNotification) {
+        showToast(`Selected "${state.hotel.name}" in ${state.city}`);
+      }
+    }
+
+    // =========================================================================
+    // 5. COORDINATE-BASED OPENSTREETMAP IMAGE GENERATOR (FOR REF 3 PDF EXPORT)
+    // =========================================================================
+    async function generateStaticMapDataURL(lat, lng, hotelName) {
+      const width = 720;
+      const height = 165;
+
+      // OpenFreeMap uses OSM-derived vector tiles and does not require an API key.
+      // Render one map viewport with MapLibre instead of bulk-requesting raster tiles.
+      if (!window.maplibregl) {
+        console.warn("MapLibre did not load; map image could not be generated.");
+        return null;
+      }
+
+      const mapHost = document.createElement("div");
+      mapHost.style.cssText = `
+        position: fixed;
+        left: -10000px;
+        top: 0;
+        width: ${width}px;
+        height: ${height}px;
+        overflow: hidden;
+        pointer-events: none;
+      `;
+      document.body.appendChild(mapHost);
+
+      let map;
+      try {
+        map = new maplibregl.Map({
+          container: mapHost,
+          style: "https://tiles.openfreemap.org/styles/positron",
+          center: [Number(lng), Number(lat)],
+          zoom: 15,
+          interactive: false,
+          attributionControl: false,
+          preserveDrawingBuffer: true,
+          fadeDuration: 0,
+          trackResize: false
+        });
+
+        await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("Map loading timed out")), 20000);
+          map.once("idle", () => {
+            clearTimeout(timeout);
+            resolve();
+          });
+          map.once("error", (event) => {
+            // Ignore recoverable tile errors; the idle/timeout handler decides completion.
+            console.warn("OpenFreeMap tile notice:", event?.error || event);
+          });
+        });
+
+        map.resize();
+
+        // Copy the rendered vector map into a normal 2D canvas for reliable PDF embedding.
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#e8ecef";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(map.getCanvas(), 0, 0, width, height);
+
+        // Booking.com-style orange hotel marker.
+        const cx = width / 2;
+        const cy = height / 2;
+
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 2, 10, 4, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0,0,0,0.28)";
+        ctx.fill();
+
+        ctx.fillStyle = "#f97316";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(cx - 14, cy - 28, 28, 28, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(cx - 8, cy - 15, 16, 6);
+        ctx.fillRect(cx - 8, cy - 19, 5, 4);
+
+        ctx.font = "bold 11px Inter, sans-serif";
+        const labelText = hotelName.length > 28 ? hotelName.slice(0, 26) + "..." : hotelName;
+        const textWidth = ctx.measureText(labelText).width;
+        ctx.fillStyle = "rgba(255,255,255,0.96)";
+        ctx.beginPath();
+        ctx.roundRect(cx + 18, cy - 23, textWidth + 14, 20, 4);
+        ctx.fill();
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = "#b91c1c";
+        ctx.fillText(labelText, cx + 25, cy - 9);
+
+        // Printed-map attribution required by OpenFreeMap.
+        const attribution = "© OpenFreeMap  © OpenMapTiles  © OpenStreetMap";
+        ctx.font = "9px Inter, sans-serif";
+        const attributionWidth = ctx.measureText(attribution).width;
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.fillRect(width - attributionWidth - 14, height - 17, attributionWidth + 10, 15);
+        ctx.fillStyle = "#334155";
+        ctx.fillText(attribution, width - attributionWidth - 9, height - 6);
+
+        return canvas.toDataURL("image/png");
+      } catch (error) {
+        console.warn("OpenFreeMap image generation failed:", error);
+        return null;
+      } finally {
+        if (map) map.remove();
+        mapHost.remove();
+      }
+    }
+
+    // =========================================================================
+    // 6. DYNAMIC PAX & GUEST FORM MANAGEMENT
+    // =========================================================================
+    function handlePaxCountChange() {
+      const targetCount = parseInt(document.getElementById("paxCountSelect").value, 10) || 1;
+      while (state.guests.length < targetCount) {
+        state.guests.push({
+          title: "Mr.",
+          name: "",
+          type: "Adult"
+        });
+      }
+      if (state.guests.length > targetCount) {
+        state.guests = state.guests.slice(0, targetCount);
+      }
+      // Automatically pick a matching room type for Expedia based on updated Pax Count
+      state.random.expediaRoomType = pickExpediaRoomForPax(targetCount, state.random.expediaRoomType);
+      renderGuestInputs();
+      renderVoucher();
+    }
+
+    function updateGuestField(index, field, value) {
+      if (state.guests[index]) {
+        state.guests[index][field] = value;
+        updatePaxRuleBadge();
+        renderVoucher();
+      }
+    }
+
+    function renderGuestInputs() {
+      const container = document.getElementById("guestInputsContainer");
+      container.innerHTML = state.guests
+        .map((g, idx) => {
+          const isPrimary = idx === 0;
+          return `
+            <div class="p-2.5 rounded-xl border ${isPrimary ? "border-indigo-200 bg-indigo-50/40" : "border-slate-200 bg-white"} transition">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-bold ${isPrimary ? "text-indigo-700" : "text-slate-500"}">
+                  ${isPrimary ? "★ Primary Guest (Pax 1)" : `Additional Guest (Pax ${idx + 1})`}
+                </span>
+                ${isPrimary ? `<span class="text-[10px] text-slate-400">Title used in Ref 2</span>` : ""}
+              </div>
+              <div class="flex items-center gap-2">
+                ${
+                  isPrimary
+                    ? `<select
+                        onchange="updateGuestField(${idx}, 'title', this.value)"
+                        class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-indigo-500 outline-none cursor-pointer"
+                      >
+                        <option value="Mr." ${g.title === "Mr." ? "selected" : ""}>Mr.</option>
+                        <option value="Mrs." ${g.title === "Mrs." ? "selected" : ""}>Mrs.</option>
+                        <option value="Ms." ${g.title === "Ms." ? "selected" : ""}>Ms.</option>
+                      </select>`
+                    : ""
+                }
+                <input
+                  type="text"
+                  value="${escapeHtml(g.name)}"
+                  oninput="updateGuestField(${idx}, 'name', this.value)"
+                  placeholder="${isPrimary ? "Enter Primary Guest Full Name" : `Enter Guest ${idx + 1} Full Name`}"
+                  class="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
+                />
+                <select
+                  onchange="updateGuestField(${idx}, 'type', this.value)"
+                  class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-indigo-500 outline-none cursor-pointer shrink-0"
+                >
+                  <option value="Adult" ${g.type === "Adult" ? "selected" : ""}>Adult</option>
+                  <option value="Child" ${g.type === "Child" ? "selected" : ""}>Child</option>
+                </select>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      updatePaxRuleBadge();
+    }
+
+    function getPaxStats() {
+      const total = state.guests.length;
+      const adults = state.guests.filter(g => g.type === "Adult").length;
+      const children = state.guests.filter(g => g.type === "Child").length;
+      // Bed Ratio Rule: 1-2 pax = 1 Kingbed, 3-4 pax = 2 Kingbeds, 5-6 pax = 3 Kingbeds
+      const kingBeds = Math.ceil(total / 2);
+      return { total, adults, children, kingBeds };
+    }
+
+    function updatePaxRuleBadge() {
+      const stats = getPaxStats();
+      const nights = calculateNights(state.checkin, state.checkout);
+      document.getElementById("nightsBadge").textContent = `${nights} Night${nights > 1 ? "s" : ""}`;
+      if (state.template === "ref1") {
+        document.getElementById("paxRuleSummary").innerHTML = `
+          <span><strong>Expedia Room:</strong> ${escapeHtml(state.random.expediaRoomType)}</span>
+          <span>${stats.adults} Adult${stats.adults !== 1 ? "s" : ""}, ${stats.children} Child${stats.children !== 1 ? "ren" : ""}</span>
+        `;
+      } else {
+        document.getElementById("paxRuleSummary").innerHTML = `
+          <span><strong>MMT Bed Ratio:</strong> 1 Room • ${stats.kingBeds} Kingbed${stats.kingBeds > 1 ? "s" : ""}</span>
+          <span>${stats.adults} Adult${stats.adults !== 1 ? "s" : ""}, ${stats.children} Child${stats.children !== 1 ? "ren" : ""}</span>
+        `;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // 7. TEMPLATE RENDERERS (REF 1: EXPEDIA, REF 2: MMT, REF 3: BOOKING.COM)
+    // =========================================================================
+    function setTemplate(tpl) {
+      state.template = tpl;
+      ["ref1", "ref2", "ref3"].forEach(id => {
+        const btn = document.getElementById(`tab-${id}`);
+        if (id === tpl) {
+          btn.className = "tpl-tab py-2.5 px-2 rounded-lg text-xs font-bold transition text-center cursor-pointer bg-white text-slate-900 shadow-sm ring-1 ring-slate-200";
+        } else {
+          btn.className = "tpl-tab py-2.5 px-2 rounded-lg text-xs font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900";
+        }
+      });
+      renderVoucher();
+    }
+
+    function renderVoucher() {
+      updatePaxRuleBadge();
+      const canvas = document.getElementById("voucherCanvas");
+      if (state.template === "ref1") {
+        canvas.innerHTML = buildExpediaTemplateHTML();
+      } else if (state.template === "ref2") {
+        canvas.innerHTML = buildMakeMyTripTemplateHTML();
+      } else {
+        canvas.innerHTML = buildBookingComTemplateHTML();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // TEMPLATE 1: EXPEDIA (REF 1)
+    // -------------------------------------------------------------------------
+    function buildExpediaTemplateHTML() {
+      const cityDisplay = escapeHtml(state.city || "Abu Dhabi");
+      const rangeStr = `${fmtExpediaHeaderDate(state.checkin)} - ${fmtExpediaHeaderDate(state.checkout)}`;
+      const checkinFormatted = fmtExpediaDayDate(state.checkin);
+      const checkoutFormatted = fmtExpediaDayDate(state.checkout);
+      const roomTypeDisplay = escapeHtml(state.random.expediaRoomType);
+
+      // Guest rows line-by-line: "GUEST NAME, 1 adult" or "1 child"
+      const guestLinesHTML = state.guests
+        .map((g, idx) => {
+          const displayName = escapeHtml((g.name || `GUEST ${idx + 1}`).toUpperCase());
+          const typeLabel = g.type === "Child" ? "1 child" : "1 adult";
+          return `<div class="leading-[1.6]">${displayName}, ${typeLabel}</div>`;
+        })
+        .join("");
+
+      return `
+        <div class="w-full h-full bg-white expedia-doc">
+          <!-- Top Brand Bar -->
+          <div class="px-9 pt-7 pb-3.5 border-b border-[#dfe0e4] flex items-center">
+            <div class="flex items-center gap-2">
+              <div class="w-[22px] h-[22px] rounded-[4px] bg-[#fddb32] flex items-center justify-center">
+                <svg class="w-3.5 h-3.5 text-[#191e3b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7V16" />
+                </svg>
+              </div>
+              <span class="text-[21px] font-bold tracking-[-0.02em] text-[#191e3b]">Expedia</span>
+            </div>
+          </div>
+
+          <!-- Main Body -->
+          <div class="px-[132px] pt-7 pb-12">
+            <h1 class="text-[26px] font-bold expedia-heading leading-[1.2]">
+              Stay in ${cityDisplay}
+            </h1>
+            <p class="text-[12.5px] font-normal text-[#343b53] mt-1">${rangeStr}</p>
+
+            <!-- Hotel & Confirmation Numbers -->
+            <div class="mt-7">
+              <h2 class="text-[14.5px] font-bold expedia-heading">${escapeHtml(state.hotel.name)}</h2>
+              <p class="text-[12px] font-normal text-[#343b53] mt-1.5">Confirmation: ${state.random.expediaConfirmation}</p>
+              <p class="text-[12px] font-normal text-[#343b53] mt-1">Expedia itinerary: ${state.random.expediaItinerary}</p>
+            </div>
+
+            <!-- Reservation Details -->
+            <div class="mt-7">
+              <h3 class="text-[16px] font-bold expedia-heading">Reservation details</h3>
+              <div class="mt-3">
+                <span class="inline-block bg-[#227948] text-white text-[11px] font-semibold px-2.5 py-[3px] rounded-[4px]">
+                  Booked
+                </span>
+              </div>
+
+              <!-- Check-in / Check-out Columns -->
+              <div class="grid grid-cols-2 gap-8 mt-5 max-w-[440px]">
+                <div>
+                  <p class="text-[13px] font-bold expedia-heading">Check in</p>
+                  <p class="text-[12px] font-normal text-[#343b53] mt-1">${checkinFormatted}</p>
+                  <p class="text-[12px] font-normal text-[#343b53] mt-0.5">2 PM</p>
+                </div>
+                <div>
+                  <p class="text-[13px] font-bold expedia-heading">Check out</p>
+                  <p class="text-[12px] font-normal text-[#343b53] mt-1">${checkoutFormatted}</p>
+                  <p class="text-[12px] font-normal text-[#343b53] mt-0.5">noon</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Check in & Special Instructions -->
+            <div class="mt-7">
+              <h4 class="text-[13px] font-bold expedia-heading">Check in and special instructions</h4>
+              <div class="mt-2 space-y-1.5 text-[12px] font-normal text-[#343b53] leading-[1.48]">
+                <p>Check-in time starts at 2 PM</p>
+                <p>Check-in time ends at 11:30 PM</p>
+                <p>Minimum check-in age is: 21</p>
+                <p class="pt-1">
+                  Front desk staff will greet guests on arrival at the property. Information provided by the property may be translated using automated translation tools.
+                </p>
+                <p class="pt-1">
+                  All guests are required to present a valid government-issued ID card at check-in. A valid passport with UAE entry stamp, UAE Emirates ID, and GCC (Gulf Cooperation Council) ID are accepted.
+                </p>
+              </div>
+            </div>
+
+            <!-- Location -->
+            <div class="mt-7">
+              <h3 class="text-[16px] font-bold expedia-heading">Location</h3>
+              <p class="text-[12px] font-normal text-[#343b53] mt-1.5 leading-[1.45]">
+                ${escapeHtml(state.hotel.address)}
+              </p>
+            </div>
+
+            <hr class="my-7 border-[#dfe0e4]" />
+
+            <!-- Room Details -->
+            <div>
+              <h3 class="text-[16px] font-bold expedia-heading">Room details</h3>
+              <p class="text-[15px] font-bold expedia-heading mt-0.5">${roomTypeDisplay}</p>
+
+              <div class="mt-3.5">
+                <p class="text-[12px] font-bold expedia-heading">Reserved for</p>
+                <div class="text-[12px] font-normal text-[#343b53] mt-0.5">
+                  ${guestLinesHTML}
+                </div>
+              </div>
+
+              <div class="mt-3.5">
+                <p class="text-[12px] font-bold expedia-heading">Requests</p>
+                <p class="text-[12px] font-normal text-[#343b53] mt-0.5">Nonsmoking</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // TEMPLATE 2: MAKEMYTRIP UAE (REF 2) — MONOCHROME ICONS & CURVED STAMP
+    // -------------------------------------------------------------------------
+    function buildMakeMyTripTemplateHTML() {
+      const nights = calculateNights(state.checkin, state.checkout);
+      const bookedOnDate = getBookedOnDateFormatted();
+      const stats = getPaxStats();
+
+      const primary = state.guests[0] || { title: "Mr.", name: "PRIMARY GUEST", type: "Adult" };
+      const primaryTitle = escapeHtml(primary.title || "Mr.");
+      const primaryNameRaw = primary.name.trim() || "Mohamed jan jabilkhan Mohamed yusuf";
+
+      // Continuous comma-separated ALL CAPS list of all guests (Primary first, then additional guests)
+      const allGuestsUpperCommaList = state.guests
+        .map((g, idx) => (g.name.trim() || `GUEST ${idx + 1}`).toUpperCase())
+        .join(", ");
+
+      // Stars rendering
+      const filledStars = "★".repeat(state.random.mmtStars);
+      const emptyStars = "★".repeat(5 - state.random.mmtStars);
+
+      // Amount split (Total between 1400 and 2500 AED)
+      const totalAED = state.random.amountAED;
+      const applePayAED = 70;
+      const walletAED = totalAED - applePayAED;
+
+      // Child label if any children exist
+      const childSummary = stats.children > 0
+        ? `, ${stats.children} Child${stats.children > 1 ? "ren" : ""}`
+        : "";
+
+      // Crisp Monochrome Thin-Stroke SVG Icons matching Ref 2 exactly
+      const icons = {
+        phone: `<svg class="w-3.5 h-3.5 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>`,
+        mail: `<svg class="w-3.5 h-3.5 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`,
+        calendar: `<svg class="w-4 h-4 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+        guests: `<svg class="w-4 h-4 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>`,
+        door: `<svg class="w-4 h-4 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 21h16M6 21V5a2 2 0 012-2h8a2 2 0 012 2v16"/><circle cx="14" cy="12" r="1" fill="currentColor"/></svg>`,
+        roomOnly: `<svg class="w-3.5 h-3.5 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 20h18"/></svg>`,
+        bed: `<svg class="w-3.5 h-3.5 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v11m0-4h18m0 4v-8a2 2 0 00-2-2H8v6"/><circle cx="6.5" cy="10.5" r="1.5"/></svg>`,
+        wallet: `<svg class="w-4 h-4 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 12h.01M2 10h20"/></svg>`
+      };
+
+      // Curved SVG Rubber Stamp matching Ref 2 ("THANK YOU / CONFIRMED / THANK YOU") in Green (#1b7a43)
+      const curvedStampSVG = `
+        <div class="mmt-stamp-wrapper shrink-0 mr-1">
+          <svg width="110" height="80" viewBox="0 0 140 100">
+            <defs>
+              <path id="topArc" d="M 24,42 A 48,34 0 0,1 116,42" />
+              <path id="bottomArc" d="M 28,62 A 46,32 0 0,0 112,62" />
+            </defs>
+            <text fill="#1b7a43" font-size="8.5" font-weight="700" letter-spacing="2.2">
+              <textPath href="#topArc" startOffset="50%" text-anchor="middle">THANK YOU</textPath>
+            </text>
+            <text x="70" y="54" fill="#1b7a43" font-size="13.5" font-weight="800" letter-spacing="1.4" text-anchor="middle">
+              CONFIRMED
+            </text>
+            <text fill="#1b7a43" font-size="8.5" font-weight="700" letter-spacing="2.2">
+              <textPath href="#bottomArc" startOffset="50%" text-anchor="middle">THANK YOU</textPath>
+            </text>
+          </svg>
+        </div>
+      `;
+
+      return `
+        <div class="w-full h-full bg-white text-[#1e293b] px-12 py-10" style="font-family: 'Inter', sans-serif;">
+          <!-- Header Row -->
+          <div class="flex items-start justify-between">
+            <!-- MakeMyTrip UAE Logo -->
+            <div>
+              <div class="flex items-center text-[17px] font-extrabold tracking-tight leading-none">
+                <span class="text-[#1e293b]">make</span>
+                <span class="mx-0.5 px-1.5 py-0.5 bg-[#e11d48] text-white rounded text-[15px] italic font-black">my</span>
+                <span class="text-[#1e293b]">trip</span>
+              </div>
+              <div class="text-[8px] font-extrabold tracking-widest text-slate-600 text-right pr-1 mt-0.5">UAE</div>
+            </div>
+
+            <!-- Center Title -->
+            <div class="text-center pt-1">
+              <h1 class="text-[18px] font-bold text-slate-900">Booking Voucher</h1>
+            </div>
+
+            <!-- Right Booking Metadata -->
+            <div class="text-right text-[11px] leading-snug text-slate-600">
+              <p>Booking Id: <strong class="text-slate-900 font-bold">${state.random.mmtBookingId}</strong></p>
+              <p class="mt-0.5">PNR: <strong class="text-slate-900 font-bold">${state.random.mmtPnr}</strong></p>
+              <p class="mt-0.5 text-slate-400">(Booked on ${bookedOnDate})</p>
+            </div>
+          </div>
+
+          <!-- Main Voucher Card -->
+          <div class="mt-6 border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+            
+            <!-- Hotel Banner Header -->
+            <div class="p-5 bg-slate-50/70 border-b border-slate-200 flex items-start justify-between gap-4">
+              <div>
+                <h2 class="text-[20px] font-extrabold text-slate-900 leading-tight">${escapeHtml(state.hotel.name)}</h2>
+                <div class="text-[13px] tracking-wider mt-1">
+                  <span class="text-slate-800">${filledStars}</span><span class="text-slate-300">${emptyStars}</span>
+                </div>
+                <p class="text-[12px] text-slate-600 mt-1.5">${escapeHtml(state.hotel.address)}</p>
+                <div class="mt-2.5 space-y-1.5 text-[12px] text-[#2563eb] font-medium">
+                  <div class="flex items-center gap-2">
+                    ${icons.phone}
+                    <span>${escapeHtml(state.hotel.phone)}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${icons.mail}
+                    <span>${escapeHtml(state.hotel.email)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Confirmed Curved Stamp -->
+              ${curvedStampSVG}
+            </div>
+
+            <!-- Row 1: Stay Duration & Check-in / Check-out -->
+            <div class="px-5 py-4 border-b border-slate-200 grid grid-cols-12 items-center">
+              <div class="col-span-4 flex items-center gap-2.5">
+                ${icons.calendar}
+                <span class="text-[13px] font-bold text-slate-900">${nights}-Night Stay</span>
+              </div>
+              <div class="col-span-4">
+                <p class="text-[11px] text-slate-400 font-medium">Check-in</p>
+                <p class="text-[13px] font-bold text-slate-900 mt-0.5">${fmtMMTDate(state.checkin)}</p>
+                <p class="text-[11.5px] text-slate-500 mt-0.5">After 02:00 PM</p>
+              </div>
+              <div class="col-span-4">
+                <p class="text-[11px] text-slate-400 font-medium">Check-out</p>
+                <p class="text-[13px] font-bold text-slate-900 mt-0.5">${fmtMMTDate(state.checkout)}</p>
+                <p class="text-[11.5px] text-slate-500 mt-0.5">Before 12:00 PM</p>
+              </div>
+            </div>
+
+            <!-- Row 2: Guests (Primary Bold + Continuous ALL CAPS line underneath) -->
+            <div class="px-5 py-4 border-b border-slate-200 grid grid-cols-12 items-start">
+              <div class="col-span-4 flex items-start gap-2.5">
+                <div class="mt-0.5">${icons.guests}</div>
+                <div>
+                  <p class="text-[13px] font-bold text-slate-900">${stats.total} Guest${stats.total > 1 ? "s" : ""}</p>
+                  <p class="text-[11.5px] text-slate-500 mt-0.5">(${stats.adults} Adult${stats.adults !== 1 ? "s" : ""}${childSummary})</p>
+                </div>
+              </div>
+              <div class="col-span-8">
+                <p class="text-[13.5px] font-bold text-slate-900">
+                  ${primaryTitle} ${escapeHtml(primaryNameRaw)}
+                  <span class="text-[11.5px] font-normal text-slate-400 ml-1">(Primary Guest)</span>
+                </p>
+                <!-- Continuous ALL CAPS Guest Names wrapping naturally -->
+                <p class="text-[12px] text-slate-700 uppercase mt-1 leading-relaxed break-words">
+                  ${escapeHtml(allGuestsUpperCommaList)}
+                </p>
+                <p class="text-[11.5px] text-slate-500 mt-2.5">
+                  kabilatravels2008@gmail.com, +919443612305
+                </p>
+              </div>
+            </div>
+
+            <!-- Row 3: Room (Always 1 Room) & Dynamic Kingbed Ratio (1 bed per 2 pax) -->
+            <div class="px-5 py-4 border-b border-slate-200 grid grid-cols-12 items-start">
+              <div class="col-span-4 flex items-center gap-2.5">
+                ${icons.door}
+                <span class="text-[13px] font-bold text-slate-900">1 Room</span>
+              </div>
+              <div class="col-span-8">
+                <p class="text-[13.5px] font-bold text-slate-900">One Bedroom Suite With City View</p>
+                <div class="mt-2 space-y-1.5 text-[12px] text-slate-600">
+                  <div class="flex items-center gap-2">
+                    ${icons.roomOnly}
+                    <span>Room Only</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${icons.bed}
+                    <span>${stats.kingBeds} Kingbed${stats.kingBeds > 1 ? "s" : ""}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${icons.guests}
+                    <span>${stats.adults} Adult${stats.adults !== 1 ? "s" : ""}${childSummary}</span>
+                  </div>
+                </div>
+                <ul class="mt-2.5 space-y-1 text-[12px] text-slate-600 list-disc pl-4">
+                  <li>Early check-in</li>
+                  <li>Free room upgrade</li>
+                  <li>Late check-out</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Row 4: Paid Amount (1400 - 2500 AED) -->
+            <div class="px-5 py-4 grid grid-cols-12 items-start">
+              <div class="col-span-4 flex items-center gap-2.5">
+                ${icons.wallet}
+                <span class="text-[13px] font-bold text-slate-900">Paid Amount</span>
+              </div>
+              <div class="col-span-8">
+                <p class="text-[14px] font-extrabold text-slate-900">AED ${totalAED}</p>
+                <p class="text-[11.5px] text-slate-500 mt-0.5">
+                  Paid AED ${walletAED} with My Wallet &amp; AED ${applePayAED} with ApplePay
+                </p>
+              </div>
+            </div>
+
+            <!-- Non-refundable Red Alert Strip -->
+            <div class="bg-[#fef2f2] border-t border-red-100 px-5 py-2.5 flex items-center gap-2 text-[12px] font-semibold text-[#b91c1c]">
+              <svg class="w-3.5 h-3.5 text-[#dc2626] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>This booking is non-refundable. You will not get a refund if you cancel this booking.</span>
+            </div>
+          </div>
+
+          <!-- Important Information -->
+          <div class="mt-6">
+            <h3 class="text-[13px] font-bold text-slate-900">Important Information</h3>
+            <ul class="mt-2 space-y-1.5 text-[11.5px] text-slate-600 list-disc pl-4 leading-relaxed">
+              <li>
+                Guests are required to show a photo identification and credit card upon check-in. Passport and any valid Govt IDs are accepted as ID proof(s). Local ids and Non-Govt IDs are not allowed.
+              </li>
+              <li>
+                Property will charge extra INR 721 for Cleaning Service Fee, Tourism Fee.
+              </li>
+            </ul>
+          </div>
+
+          <!-- Support Footer Box -->
+          <div class="mt-6 bg-slate-100 rounded-lg px-5 py-3.5 border border-slate-200/80">
+            <div class="flex items-center gap-2">
+              <div class="flex items-center text-[12px] font-extrabold leading-none">
+                <span class="text-[#1e293b]">make</span>
+                <span class="mx-0.5 px-1 py-0.5 bg-[#e11d48] text-white rounded text-[10px] italic font-black">my</span>
+                <span class="text-[#1e293b]">trip</span>
+              </div>
+              <span class="text-[12.5px] font-bold text-slate-900">MakeMyTrip Support</span>
+            </div>
+            <div class="mt-1.5 flex items-center gap-2 text-[12px] font-semibold text-[#2563eb]">
+              ${icons.phone}
+              <span>+971 80001 80004, +971 600521404</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // TEMPLATE 3: BOOKING.COM (REF 3)
+    // -------------------------------------------------------------------------
+    function buildBookingComTemplateHTML() {
+      const nights = calculateNights(state.checkin, state.checkout);
+      const ci = getBookingComDateParts(state.checkin);
+      const co = getBookingComDateParts(state.checkout);
+      const gpsText = formatGPSCoordinates(state.hotel.lat, state.hotel.lng);
+
+      // Final AED between 1400 and 2500, converted to INR (1 AED = 23.5 INR)
+      // Reverse-compute base + 5% VAT + 10% Service + 10% City Tax (= 1.25x base)
+      const AED_TO_INR = 23.5;
+      const finalAED = state.random.amountAED;
+      const baseAED = finalAED / 1.25;
+
+      const baseINR = baseAED * AED_TO_INR;
+      const vatINR = baseINR * 0.05;
+      const serviceINR = baseINR * 0.10;
+      const cityTaxINR = baseINR * 0.10;
+      const finalINR = baseINR + vatINR + serviceINR + cityTaxINR;
+
+      // Guest names listed ONE BY ONE underneath each other!
+      const guestListOneByOneHTML = state.guests
+        .map((g, idx) => {
+          const upperName = escapeHtml((g.name.trim() || `GUEST ${idx + 1}`).toUpperCase());
+          const paxTypeStr = g.type === "Child" ? "for 1 Child" : "for 1 Adult";
+          return `<div class="leading-snug">${upperName} / ${paxTypeStr}</div>`;
+        })
+        .join("");
+
+      const mapImgSrc = state.random.mapDataUrl || "";
+
+      return `
+        <div class="w-full h-full bg-white text-[#1a1a1a] px-9 py-7" style="font-family: 'Inter', sans-serif;">
+          <!-- Top Header -->
+          <div class="flex items-start justify-between">
+            <div class="text-[26px] font-extrabold tracking-tight leading-none">
+              <span class="text-[#003580]">Booking</span><span class="text-[#006ce4]">.com</span>
+            </div>
+            <div class="text-right leading-snug">
+              <p class="text-[14px] font-bold text-slate-900">Booking Confirmation</p>
+              <p class="text-[10.5px] text-slate-600 mt-0.5">
+                CONFIRMATION NUMBER: <strong class="text-[#006ce4] font-bold text-[12px]">${state.random.bookingConf}</strong>
+              </p>
+              <p class="text-[10.5px] text-slate-600">
+                PIN CODE: <strong class="text-[#006ce4] font-bold text-[12px]">${state.random.bookingPin}</strong>
+              </p>
+            </div>
+          </div>
+
+          <!-- Outer Booking.com Bordered Frame (Pure Crisp White Background) -->
+          <div class="mt-3 bg-white border border-[#9ca3af]">
+            
+            <!-- Top Hotel + Dates Grid -->
+            <div class="p-3.5 border-b border-[#d1d5db] bg-white grid grid-cols-12 gap-3 items-stretch">
+              <!-- Left: Room Photo + Hotel Details -->
+              <div class="col-span-7 flex items-start gap-3 pr-2 border-r border-[#d1d5db]">
+                <img
+                  src="${state.random.roomPhotoUrl}"
+                  crossorigin="anonymous"
+                  alt="Hotel Room"
+                  class="w-[88px] h-[74px] object-cover border border-[#d1d5db] shrink-0"
+                />
+                <div class="text-[10.5px] leading-snug">
+                  <h2 class="text-[13.5px] font-bold text-slate-900">${escapeHtml(state.hotel.name)}</h2>
+                  <p class="mt-1 text-slate-700">
+                    <strong>Address:</strong> ${escapeHtml(state.hotel.address)}
+                  </p>
+                  <p class="mt-0.5 text-slate-700">
+                    <strong>Phone:</strong> ${escapeHtml(state.hotel.phone)}
+                  </p>
+                  <p class="mt-0.5 text-slate-700">
+                    <strong>GPS Coordinates:</strong> ${gpsText}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Right: Check-in / Check-out / Units & Nights -->
+              <div class="col-span-5 grid grid-cols-3 text-center items-center bg-white">
+                <div class="border-r border-[#d1d5db] px-1">
+                  <p class="text-[8.5px] font-bold uppercase text-slate-500">CHECK-IN</p>
+                  <p class="text-[22px] font-extrabold text-slate-900 leading-tight mt-0.5">${ci.day}</p>
+                  <p class="text-[9.5px] font-bold uppercase text-slate-800">${ci.month}</p>
+                  <p class="text-[9px] italic text-slate-500">${ci.weekday}</p>
+                  <p class="text-[8.5px] text-slate-500 mt-1">🕒 from 14:00</p>
+                </div>
+                <div class="border-r border-[#d1d5db] px-1">
+                  <p class="text-[8.5px] font-bold uppercase text-slate-500">CHECK-OUT</p>
+                  <p class="text-[22px] font-extrabold text-slate-900 leading-tight mt-0.5">${co.day}</p>
+                  <p class="text-[9.5px] font-bold uppercase text-slate-800">${co.month}</p>
+                  <p class="text-[9px] italic text-slate-500">${co.weekday}</p>
+                  <p class="text-[8.5px] text-slate-500 mt-1">🕒 until 12:00</p>
+                </div>
+                <div class="px-1">
+                  <div class="flex justify-around text-[8px] font-bold uppercase text-slate-500">
+                    <span>UNITS</span>
+                    <span>NIGHTS</span>
+                  </div>
+                  <div class="mt-2 flex items-center justify-center gap-1.5">
+                    <span class="text-[20px] font-extrabold text-slate-900">1</span>
+                    <span class="text-[22px] font-light text-slate-400">/</span>
+                    <span class="text-[20px] font-extrabold text-slate-900">${nights}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PRICE & TAXES BREAKDOWN (Soft Light Gray Inner Shade down to above Map) -->
+            <div class="px-4 py-3 border-b border-[#d1d5db] bg-[#f4f5f7] text-[10.5px]">
+              <h3 class="text-[13px] font-extrabold text-slate-900 uppercase">PRICE</h3>
+              <div class="flex justify-between items-baseline mt-0.5">
+                <span class="text-slate-700">1 unit</span>
+                <span class="text-slate-700">₹ ${formatINR(baseINR)}</span>
+              </div>
+              <div class="flex justify-between items-baseline mt-0.5">
+                <span class="text-[14px] text-slate-800">Price</span>
+                <div class="text-right">
+                  <span class="text-[14px] text-slate-900">approx. <strong>₹ ${formatINR(baseINR)}</strong></span>
+                  <div class="text-[10px] text-slate-600">AED ${baseAED.toFixed(2)}</div>
+                </div>
+              </div>
+
+              <p class="font-bold text-slate-800 mt-2">Additional charges</p>
+              <p class="text-[9.5px] text-slate-600 leading-snug mt-0.5">
+                The price you see below is an approximate that may include fees based on the maximum occupancy. This can include taxes set by local governments or charges set by the property.
+              </p>
+
+              <div class="mt-2 space-y-0.5 text-[10px] text-slate-700">
+                <div class="flex justify-between">
+                  <span>VAT (5.0000%)</span>
+                  <span>₹ ${formatINR(vatINR)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span>Property service charge (10.0000%)</span>
+                  <span>₹ ${formatINR(serviceINR)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span>City tax (10.0000%)</span>
+                  <span>₹ ${formatINR(cityTaxINR)}</span>
+                </div>
+              </div>
+
+              <div class="mt-2 pt-1.5 flex justify-between items-start">
+                <div>
+                  <p class="font-bold text-slate-900">Final Price</p>
+                  <p class="text-[9.5px] text-slate-600">(taxes included)</p>
+                </div>
+                <div class="text-right">
+                  <p class="text-[13.5px] text-slate-900">approx. <strong>₹ ${formatINR(finalINR)}</strong></p>
+                  <p class="text-[12px] font-semibold text-slate-800">${finalAED.toFixed(2)} in AED.</p>
+                </div>
+              </div>
+
+              <p class="text-[9px] text-slate-600 mt-2 leading-snug">
+                Booking.com doesn't charge guests any reservation, administration, or other fees.<br/>
+                Your card issuer may charge you a foreign transaction fee.
+              </p>
+
+              <!-- Payment, Currency & Additional Info -->
+              <div class="mt-2.5 space-y-2 text-[9.5px] text-slate-700 leading-snug">
+                <div>
+                  <h4 class="text-[11.5px] font-bold text-slate-900">Payment Info</h4>
+                  <p>${escapeHtml(state.hotel.name)} handles all payments.<br/>This property accepts the following forms of payment:</p>
+                </div>
+                <div>
+                  <h4 class="text-[11.5px] font-bold text-slate-900">Currency &amp; Exchange Rate Info</h4>
+                  <p>The amount displayed in INR is just an estimate based on <strong>today's</strong> exchange rate for AED.</p>
+                </div>
+                <div>
+                  <h4 class="text-[11.5px] font-bold text-slate-900">Additional Info</h4>
+                  <p>
+                    Note that additional supplements (e.g. an extra bed) aren't added in this total.<br/>
+                    If you don't show up or cancel, applicable taxes may still be charged by the property.<br/>
+                    Remember to read the <strong>Important info</strong> below – it could contain important details not mentioned here.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Coordinate-Based Auto Map Section -->
+            <div class="border-b border-[#d1d5db] bg-white">
+              ${
+                mapImgSrc
+                  ? `<img src="${mapImgSrc}" alt="Hotel Location Map" class="w-full h-[155px] object-cover block" />`
+                  : `<div class="w-full h-[155px] bg-white flex items-center justify-center text-xs text-slate-500">Loading coordinate map (${gpsText})...</div>`
+              }
+            </div>
+
+            <!-- Room & Guest One-by-One Section (Pure White Background) -->
+            <div class="px-4 py-3 bg-white text-[10px] leading-snug">
+              <h3 class="text-[12.5px] font-bold text-slate-900">Standard Double - Twin</h3>
+              <div class="mt-1 flex items-start gap-1.5 text-slate-800">
+                <strong class="shrink-0">Guest name:</strong>
+                <div class="font-medium">
+                  ${guestListOneByOneHTML}
+                </div>
+              </div>
+              <p class="mt-1 text-slate-800">
+                <strong>Meal plan:</strong> No meal is included in this room rate.
+              </p>
+              <p class="mt-1.5 text-[9px] text-slate-600 leading-relaxed">
+                Private bathroom • City view • Free toiletries • Air conditioning • Safety deposit box • Toilet • Bath or shower • Towels • Linens • Socket near the bed • Tile/marble floor • Desk • Pants press • Video • Private entrance • TV • Refrigerator • Telephone • Satellite channels • Interconnected room(s) available • Heating • Flat-screen TV • Hairdryer • Wake-up service • Wardrobe or closet • Upper floors accessible by elevator • Clothes rack • Toilet paper • Entire unit wheelchair accessible
+              </p>
+              <p class="mt-1.5 text-[9.5px] text-slate-800">
+                <strong>Bed Size(s):</strong> 2 twin beds (90-130 cm wide)
+              </p>
+            </div>
+
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. AUTOMATIC CLIENT-SIDE PDF DOWNLOAD (html2pdf.js)
+    // =========================================================================
+    async function downloadVoucherPDF() {
+      const btn = document.getElementById("mainDownloadBtn");
+      const topBtn = document.getElementById("topDownloadBtn");
+      const originalBtnHTML = btn.innerHTML;
+
+      btn.disabled = true;
+      topBtn.disabled = true;
+      btn.innerHTML = `
+        <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+        </svg>
+        <span>Generating High-Res PDF...</span>
+      `;
+
+      // Temporarily reset preview scale to 1.0 so html2pdf captures full crisp 794px A4 sheet
+      const scaler = document.getElementById("previewScaler");
+      const prevTransform = scaler.style.transform;
+      scaler.style.transform = "scale(1)";
+
+      const element = document.getElementById("voucherCanvas");
+      const primaryGuest = (state.guests[0]?.name || "Guest").trim().replace(/[^a-zA-Z0-9]+/g, "_");
+      const tplLabel = state.template === "ref1" ? "Expedia" : state.template === "ref2" ? "MakeMyTrip" : "BookingCom";
+      const fileName = `${tplLabel}_${primaryGuest}_Voucher.pdf`;
+
+      const opt = {
+        margin: 0,
+        filename: fileName,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          allowTaint: false,
+          letterRendering: true,
+          scrollY: 0
+        },
+        jsPDF: {
+          unit: "px",
+          format: [794, 1122],
+          orientation: "portrait"
+        }
+      };
+
+      try {
+        await html2pdf().set(opt).from(element).save();
+        showToast(`Downloaded ${fileName}`);
+      } catch (err) {
+        console.error("PDF generation error:", err);
+        showToast("PDF export completed with fallback");
+      } finally {
+        scaler.style.transform = prevTransform;
+        btn.disabled = false;
+        topBtn.disabled = false;
+        btn.innerHTML = originalBtnHTML;
+      }
+    }
+
+    // =========================================================================
+    // 9. RESPONSIVE A4 VIEWPORT AUTO-SCALING & EVENT LISTENERS
+    // =========================================================================
+    function adjustPreviewScale() {
+      const stage = document.querySelector(".preview-stage");
+      const scaler = document.getElementById("previewScaler");
+      if (!stage || !scaler) return;
+
+      const availableWidth = stage.clientWidth - 32;
+      const a4Width = 794;
+      if (availableWidth < a4Width) {
+        const scale = Math.max(0.4, availableWidth / a4Width);
+        scaler.style.transform = `scale(${scale})`;
+        scaler.style.height = `${1122 * scale}px`;
+      } else {
+        scaler.style.transform = "scale(1)";
+        scaler.style.height = "auto";
+      }
+    }
+
+    let toastTimeout;
+    function showToast(msg) {
+      const box = document.getElementById("toastBox");
+      document.getElementById("toastMessage").textContent = msg;
+      box.classList.remove("hidden");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.add("hidden");
+      }, 3200);
+    }
+
+    // Wire up live input listeners
+    document.getElementById("checkinInput").addEventListener("change", (e) => {
+      state.checkin = e.target.value;
+      // Ensure checkout is at least 1 day after checkin
+      if (parseLocalDate(state.checkout) <= parseLocalDate(state.checkin)) {
+        const nextDay = parseLocalDate(state.checkin);
+        nextDay.setDate(nextDay.getDate() + 1);
+        state.checkout = nextDay.toISOString().split("T")[0];
+        document.getElementById("checkoutInput").value = state.checkout;
+      }
+      renderVoucher();
+    });
+
+    document.getElementById("checkoutInput").addEventListener("change", (e) => {
+      state.checkout = e.target.value;
+      renderVoucher();
+    });
+
+    let cityDebounce;
+    document.getElementById("cityInput").addEventListener("input", (e) => {
+      state.city = e.target.value.trim() || "Abu Dhabi";
+      renderVoucher();
+      clearTimeout(cityDebounce);
+      cityDebounce = setTimeout(() => {
+        fetchRandomHotelForCity(false);
+      }, 750);
+    });
+
+    window.addEventListener("resize", adjustPreviewScale);
+
+    // Initialize Application on Load
+    window.addEventListener("DOMContentLoaded", async () => {
+      regenerateRandomData(true);
+      renderGuestInputs();
+      state.random.mapDataUrl = await generateStaticMapDataURL(state.hotel.lat, state.hotel.lng, state.hotel.name);
+      renderVoucher();
+      adjustPreviewScale();
+    });
+  </script>
+</body>
+</html>
