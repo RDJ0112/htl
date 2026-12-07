@@ -1,0 +1,2223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hotel Voucher Studio — Multi-Format Dynamic PDF Generator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2pdf.js for client-side A4 PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Expedia Authentic Geometric Typography */
+    .expedia-doc {
+      font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #191e3b;
+      -webkit-font-smoothing: antialiased;
+    }
+    .expedia-heading {
+      letter-spacing: -0.015em;
+      color: #191e3b;
+    }
+
+    /* Exact A4 Canvas Dimensions (794px x 1123px at 96 DPI) */
+    .a4-sheet {
+      width: 794px;
+      min-height: 1122px;
+      background: #ffffff;
+      color: #111827;
+      box-sizing: border-box;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Preview scaling wrapper so A4 fits cleanly on desktop & mobile */
+    .preview-stage {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow-x: auto;
+      padding: 1.5rem;
+    }
+
+    .a4-shadow {
+      box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.18), 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+    }
+
+    /* MakeMyTrip Authentic Curved Rubber Stamp */
+    .mmt-stamp-wrapper {
+      width: 108px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(10deg);
+      opacity: 0.82;
+      user-select: none;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Native browser PDF: keep the voucher as real HTML/text, not a screenshot */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    @media print {
+      html, body {
+        width: 794px !important;
+        height: 1122px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: hidden !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      #voucherCanvas,
+      #voucherCanvas * {
+        visibility: visible !important;
+      }
+      #voucherCanvas {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 794px !important;
+        min-width: 794px !important;
+        max-width: 794px !important;
+        height: 1122px !important;
+        min-height: 1122px !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        transform: none !important;
+        overflow: hidden !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      #previewScaler {
+        width: 794px !important;
+        height: 1122px !important;
+        transform: none !important;
+        overflow: visible !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- RDJ Welcome Screen -->
+  <section id="welcomeScreen" class="fixed inset-0 z-[100] flex min-h-screen items-center justify-center overflow-hidden bg-white px-6 text-black" aria-label="Welcome to RDJ Hotel Voucher Studio">
+    <div class="absolute inset-0 pointer-events-none bg-white"></div>
+    <div class="relative z-10 flex w-full max-w-xl flex-col items-center text-center">
+      <h1 class="font-black italic leading-none tracking-[-0.09em] text-black" style="font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:clamp(5.5rem,22vw,10rem);font-weight:900;text-shadow:0 4px 16px rgba(0,0,0,.08);">RDJ</h1>
+      <p class="mt-5 text-xl sm:text-2xl font-extrabold tracking-[0.12em] text-black">HOTEL VOUCHER STUDIO</p>
+      <button type="button" onclick="document.getElementById('welcomeScreen').classList.add('hidden')" class="mt-10 inline-flex min-w-44 items-center justify-center rounded-xl border border-black bg-black px-10 py-4 text-base font-extrabold tracking-widest text-white shadow-md transition hover:bg-gray-800 active:scale-95">START <span class="ml-3" aria-hidden="true">→</span></button>
+    </div>
+  </section>
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center font-bold text-white shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight">Hotel Voucher Studio</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Conditional Multi-Format Voucher &amp; Instant PDF Engine</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span id="statusBadge" class="hidden md:inline-flex items-center gap-1.5 text-xs bg-slate-800 text-emerald-400 px-3 py-1 rounded-full border border-slate-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Live Sync Active
+        </span>
+        <button id="topDownloadBtn" onclick="downloadVoucherPDF()" class="bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download PDF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-3 text-sm">
+      <span id="toastIcon" class="text-emerald-400 font-bold">✓</span>
+      <span id="toastMessage">Voucher updated</span>
+    </div>
+  </div>
+
+  <!-- Main Split-Screen Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row">
+
+    <!-- LEFT PANEL: CONFIGURATION & INPUT FORM -->
+    <section class="w-full lg:w-[440px] xl:w-[470px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 sm:p-6 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto shrink-0">
+
+      <!-- Step 1: Template / Condition Switcher -->
+      <div class="mb-5">
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+          1. Select Voucher Format (Condition)
+        </label>
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200">
+          <button type="button" onclick="setTemplate('ref1')" id="tab-ref1" class="tpl-tab py-2.5 px-2 rounded-lg text-xs font-bold transition text-center cursor-pointer bg-white text-slate-900 shadow-sm">
+            <span class="block text-[10px] text-amber-600 font-extrabold">REF 1</span>
+            Expedia
+          </button>
+          <button type="button" onclick="setTemplate('ref2')" id="tab-ref2" class="tpl-tab py-2.5 px-2 rounded-lg text-xs font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900">
+            <span class="block text-[10px] text-red-600 font-extrabold">REF 2</span>
+            MakeMyTrip
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 2: Destination City & Auto Hotel Lookup -->
+      <div class="mb-5 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2">
+          <label for="cityInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600">
+            2. Destination City
+          </label>
+          <span id="hotelFetchStatus" class="hidden text-[11px] font-medium text-indigo-600">Ready</span>
+        </div>
+
+        <div class="flex gap-2">
+          <input
+            type="text"
+            id="cityInput"
+            list="popularCities"
+            value="Abu Dhabi"
+            placeholder="Enter city (e.g., Chennai, Mumbai, New York, Dubai, London)"
+            class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+          />
+          <datalist id="popularCities">
+            <option value="Abu Dhabi"></option>
+            <option value="Dubai"></option>
+            <option value="Sharjah"></option>
+            <option value="Chennai"></option>
+            <option value="Mumbai"></option>
+            <option value="New Delhi"></option>
+            <option value="Bengaluru"></option>
+            <option value="Hyderabad"></option>
+            <option value="Kolkata"></option>
+            <option value="Kochi"></option>
+            <option value="New York"></option>
+            <option value="Los Angeles"></option>
+            <option value="Chicago"></option>
+            <option value="San Francisco"></option>
+            <option value="Doha"></option>
+            <option value="Riyadh"></option>
+            <option value="Muscat"></option>
+            <option value="London"></option>
+            <option value="Paris"></option>
+            <option value="Singapore"></option>
+            <option value="Kuala Lumpur"></option>
+            <option value="Bangkok"></option>
+          </datalist>
+
+          <button
+            type="button"
+            onclick="fetchRandomHotelForCity(true)"
+            id="shuffleHotelBtn"
+            title="Search Internet & Pick Random Hotel in City"
+            class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Random Hotel</span>
+          </button>
+        </div>
+
+        <!-- Selected Auto-Hotel Info Card -->
+        <div class="mt-3 p-2.5 rounded-lg bg-white border border-slate-200 text-xs">
+          <div class="flex items-center flex-wrap gap-x-2 gap-y-1">
+            <p id="selectedHotelName" class="font-bold text-slate-800">Al Diar Dana Hotel</p>
+            <span id="hotelSourceTag" style="display:inline-flex;align-items:center;white-space:nowrap" class="text-emerald-600 font-semibold">✓ Verified Successfully</span>
+            <span id="detectedCurrencyTag" class="ml-auto text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">AED</span>
+          </div>
+          <p id="selectedHotelAddress" class="hidden">10th Street, Tourist Club Area, Abu Dhabi, 47300 United Arab Emirates</p>
+          <span id="selectedHotelCoords" class="hidden">GPS: 24.4962° N, 54.3778° E</span>
+        </div>
+      </div>
+
+      <!-- Step 3: Check-In & Check-Out Dates -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+            3. Date
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="checkinInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Check-in Date</label>
+            <input
+              type="date"
+              id="checkinInput"
+              value="2026-12-04"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            />
+          </div>
+          <div>
+            <label for="checkoutInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Check-out Date</label>
+            <input
+              type="date"
+              id="checkoutInput"
+              value="2026-12-23"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Pax Count & Dynamic Guest List -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <label for="paxCountSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+            4. Guest Details
+          </label>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-500 font-medium">Pax:</span>
+            <select
+              id="paxCountSelect"
+              onchange="handlePaxCountChange()"
+              class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 focus:border-indigo-500 outline-none cursor-pointer"
+            >
+              <option value="1" selected>1 Pax</option>
+              <option value="2">2 Pax</option>
+              <option value="3">3 Pax</option>
+              <option value="4">4 Pax</option>
+              <option value="5">5 Pax</option>
+              <option value="6">6 Pax</option>
+              <option value="7">7 Pax</option>
+              <option value="8">8 Pax</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Dynamic Guest Inputs Container -->
+        <div id="guestInputsContainer" class="space-y-2.5">
+          <!-- Populated dynamically by JavaScript -->
+        </div>
+
+        <!-- Live Rule Summary Pill (Shows Bed Ratio & Guest Breakdown) -->
+        <div id="paxRuleSummary" class="hidden">
+          <span><strong>Auto Rule:</strong> 1 Room • 1 Kingbed</span>
+          <span>1 Adult, 0 Child</span>
+        </div>
+      </div>
+
+      <!-- Step 5: Random Identifiers & Price Re-Roll -->
+      <div class="mb-6 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+        <p id="autoMetaSummary" class="hidden"></p>
+        <button
+          type="button"
+          onclick="regenerateRandomData()"
+          class="w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2.5 cursor-pointer"
+        >
+          ↻ Re-roll IDs &amp; Price
+        </button>
+      </div>
+
+      <!-- Main Download CTA -->
+      <button
+        type="button"
+        onclick="downloadVoucherPDF()"
+        id="mainDownloadBtn"
+        class="w-full py-3.5 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-indigo-600/20 transition flex items-center justify-center gap-2.5 cursor-pointer"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span>Generate &amp; Download PDF Voucher</span>
+      </button>
+    </section>
+
+    <!-- RIGHT PANEL: LIVE A4 DOCUMENT PREVIEW -->
+    <section class="flex-1 bg-slate-200/75 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto">
+      <div class="preview-stage min-h-full">
+        <div id="previewScaler" class="origin-top transition-transform duration-200">
+          <div id="voucherCanvas" class="a4-sheet a4-shadow"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. COUNTRY -> CURRENCY & LIVE EXCHANGE RATES ENGINE (BASE: 1 AED)
+    // =========================================================================
+    const COUNTRY_TO_CURRENCY = {
+      ae: "AED",
+      in: "INR",
+      us: "USD",
+      gb: "GBP",
+      uk: "GBP",
+      sa: "SAR",
+      qa: "QAR",
+      om: "OMR",
+      kw: "KWD",
+      bh: "BHD",
+      sg: "SGD",
+      my: "MYR",
+      th: "THB",
+      jp: "JPY",
+      au: "AUD",
+      ca: "CAD",
+      ch: "CHF",
+      cn: "CNY",
+      hk: "HKD",
+      kr: "KRW",
+      id: "IDR",
+      ph: "PHP",
+      vn: "VND",
+      lk: "LKR",
+      np: "NPR",
+      bd: "BDT",
+      pk: "PKR",
+      tr: "TRY",
+      eg: "EGP",
+      za: "ZAR",
+      nz: "NZD",
+      ru: "RUB",
+      br: "BRL",
+      mx: "MXN",
+      fr: "EUR",
+      de: "EUR",
+      it: "EUR",
+      es: "EUR",
+      nl: "EUR",
+      be: "EUR",
+      at: "EUR",
+      pt: "EUR",
+      ie: "EUR",
+      gr: "EUR",
+      fi: "EUR"
+    };
+
+    const CURRENCY_META = {
+      AED: { symbol: "AED ", locale: "en-US", decimals: 2, wholeDecimals: 0 },
+      INR: { symbol: "INR ", locale: "en-IN", decimals: 2, wholeDecimals: 0 },
+      USD: { symbol: "USD ", locale: "en-US", decimals: 2, wholeDecimals: 0 },
+      GBP: { symbol: "GBP ", locale: "en-GB", decimals: 2, wholeDecimals: 0 },
+      EUR: { symbol: "EUR ", locale: "de-DE", decimals: 2, wholeDecimals: 0 },
+      SAR: { symbol: "SAR ", locale: "en-US", decimals: 2, wholeDecimals: 0 },
+      QAR: { symbol: "QAR ", locale: "en-US", decimals: 2, wholeDecimals: 0 },
+      OMR: { symbol: "OMR ", locale: "en-US", decimals: 2, wholeDecimals: 0 },
+      KWD: { symbol: "KWD ", locale: "en-US", decimals: 2, wholeDecimals: 0 },
+      BHD: { symbol: "BHD ", locale: "en-US", decimals: 2, wholeDecimals: 0 },
+      SGD: { symbol: "SGD ", locale: "en-SG", decimals: 2, wholeDecimals: 0 },
+      MYR: { symbol: "MYR ", locale: "en-MY", decimals: 2, wholeDecimals: 0 },
+      THB: { symbol: "THB ", locale: "th-TH", decimals: 2, wholeDecimals: 0 },
+      JPY: { symbol: "JPY ", locale: "ja-JP", decimals: 0, wholeDecimals: 0 },
+      AUD: { symbol: "AUD ", locale: "en-AU", decimals: 2, wholeDecimals: 0 },
+      CAD: { symbol: "CAD ", locale: "en-CA", decimals: 2, wholeDecimals: 0 },
+      CHF: { symbol: "CHF ", locale: "de-CH", decimals: 2, wholeDecimals: 0 },
+      CNY: { symbol: "CNY ", locale: "zh-CN", decimals: 2, wholeDecimals: 0 },
+      HKD: { symbol: "HKD ", locale: "en-HK", decimals: 2, wholeDecimals: 0 },
+      KRW: { symbol: "KRW ", locale: "ko-KR", decimals: 0, wholeDecimals: 0 },
+      IDR: { symbol: "IDR ", locale: "id-ID", decimals: 0, wholeDecimals: 0 },
+      PHP: { symbol: "PHP ", locale: "en-PH", decimals: 2, wholeDecimals: 0 },
+      LKR: { symbol: "LKR ", locale: "en-LK", decimals: 2, wholeDecimals: 0 },
+      TRY: { symbol: "TRY ", locale: "tr-TR", decimals: 2, wholeDecimals: 0 },
+      EGP: { symbol: "EGP ", locale: "en-EG", decimals: 2, wholeDecimals: 0 },
+      ZAR: { symbol: "ZAR ", locale: "en-ZA", decimals: 2, wholeDecimals: 0 },
+      NZD: { symbol: "NZD ", locale: "en-NZ", decimals: 2, wholeDecimals: 0 }
+    };
+
+    // Fallback rates relative to 1 AED (updated live via open.er-api.com on startup)
+    const liveRatesFromAED = {
+      AED: 1,
+      INR: 25.33,
+      USD: 0.2723,
+      GBP: 0.214,
+      EUR: 0.251,
+      SAR: 1.021,
+      QAR: 0.991,
+      OMR: 0.1048,
+      KWD: 0.0836,
+      BHD: 0.1026,
+      SGD: 0.365,
+      MYR: 1.21,
+      THB: 9.35,
+      JPY: 41.8,
+      AUD: 0.422,
+      CAD: 0.382,
+      CHF: 0.241,
+      CNY: 1.97,
+      HKD: 2.12,
+      KRW: 382,
+      IDR: 4320,
+      PHP: 15.95,
+      LKR: 80.5,
+      TRY: 9.45,
+      EGP: 13.5,
+      ZAR: 4.92,
+      NZD: 0.462
+    };
+
+    let fxRatesLoaded = false;
+    const hotelPoolsByCity = new Map();
+    const hotelSeenByCity = new Map();
+
+    async function loadLiveExchangeRates() {
+      try {
+        const res = await fetch("https://open.er-api.com/v6/latest/AED");
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.rates) {
+            Object.assign(liveRatesFromAED, data.rates);
+            fxRatesLoaded = true;
+            renderVoucher();
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn("Primary live FX API failed, trying secondary:", err);
+      }
+
+      try {
+        const res2 = await fetch("https://api.frankfurter.dev/v1/latest?base=USD");
+        if (res2.ok) {
+          const data2 = await res2.json();
+          if (data2 && data2.rates) {
+            const usdToAed = 3.6725;
+            liveRatesFromAED.USD = 1 / usdToAed;
+            for (const [k, v] of Object.entries(data2.rates)) {
+              liveRatesFromAED[k] = v / usdToAed;
+            }
+            fxRatesLoaded = true;
+            renderVoucher();
+          }
+        }
+      } catch (err2) {
+        console.warn("Secondary FX API failed, using built-in rates:", err2);
+      }
+    }
+
+    function detectCurrencyFromCountryAndAddress(countryCode, address = "", city = "") {
+      const cc = String(countryCode || "").toLowerCase().trim();
+      if (cc && COUNTRY_TO_CURRENCY[cc]) {
+        return COUNTRY_TO_CURRENCY[cc];
+      }
+
+      const hay = `${address} ${city}`.toLowerCase();
+      if (/\b(india|tamil nadu|maharashtra|karnataka|kerala|telangana|andhra|gujarat|rajasthan|punjab|west bengal|uttar pradesh|delhi|new delhi|chennai|mumbai|bengaluru|bangalore|hyderabad|kolkata|pune|ahmedabad|jaipur|surat|lucknow|kanpur|nagpur|indore|bhopal|patna|vadodara|cochin|kochi|madurai|coimbatore|trichy|tiruchirappalli|salem|tirunelveli|vellore|pondicherry|puducherry|goa|mysore|mysuru|mangalore|trivandrum|thiruvananthapuram|calicut|kozhikode|chandigarh|amritsar|varanasi|agra|noida|gurgaon|gurugram)\b/.test(hay)) return "INR";
+      if (/\b(united states|usa|u\.s\.a|america|new york|los angeles|chicago|houston|phoenix|philadelphia|san antonio|san diego|dallas|san jose|austin|jacksonville|fort worth|columbus|charlotte|san francisco|indianapolis|seattle|denver|washington|boston|nashville|detroit|portland|las vegas|memphis|louisville|baltimore|milwaukee|albuquerque|tucson|fresno|sacramento|atlanta|miami|orlando|tampa|minneapolis|cleveland|texas|california|florida|illinois|georgia|arizona|nevada)\b/.test(hay)) return "USD";
+      if (/\b(united arab emirates|uae|abu dhabi|dubai|sharjah|ajman|fujairah|ras al khaimah|umm al quwain)\b/.test(hay)) return "AED";
+      if (/\b(united kingdom|uk|england|london|manchester|birmingham|scotland|edinburgh|glasgow|liverpool|leeds|bristol)\b/.test(hay)) return "GBP";
+      if (/\b(france|paris|nice|lyon|germany|berlin|munich|frankfurt|hamburg|italy|rome|milan|venice|florence|spain|madrid|barcelona|seville|netherlands|amsterdam|rotterdam|austria|vienna|belgium|brussels|portugal|lisbon|porto|ireland|dublin|greece|athens|finland|helsinki)\b/.test(hay)) return "EUR";
+      if (/\b(saudi arabia|riyadh|jeddah|makkah|mecca|madinah|medina|dammam|khobar)\b/.test(hay)) return "SAR";
+      if (/\b(qatar|doha|lusail|al wakrah)\b/.test(hay)) return "QAR";
+      if (/\b(oman|muscat|salalah|sohar)\b/.test(hay)) return "OMR";
+      if (/\b(kuwait|kuwait city)\b/.test(hay)) return "KWD";
+      if (/\b(bahrain|manama)\b/.test(hay)) return "BHD";
+      if (/\b(singapore)\b/.test(hay)) return "SGD";
+      if (/\b(malaysia|kuala lumpur|penang|johor bahru|langkawi|malacca)\b/.test(hay)) return "MYR";
+      if (/\b(thailand|bangkok|phuket|pattaya|chiang mai|krabi)\b/.test(hay)) return "THB";
+      if (/\b(japan|tokyo|osaka|kyoto|yokohama|nagoya|sapporo)\b/.test(hay)) return "JPY";
+      if (/\b(australia|sydney|melbourne|brisbane|perth|adelaide)\b/.test(hay)) return "AUD";
+      if (/\b(canada|toronto|vancouver|montreal|calgary|ottawa)\b/.test(hay)) return "CAD";
+      if (/\b(switzerland|zurich|geneva|basel|bern)\b/.test(hay)) return "CHF";
+      if (/\b(china|beijing|shanghai|guangzhou|shenzhen)\b/.test(hay)) return "CNY";
+      if (/\b(hong kong)\b/.test(hay)) return "HKD";
+      if (/\b(south korea|korea|seoul|busan)\b/.test(hay)) return "KRW";
+      if (/\b(indonesia|jakarta|bali|denpasar|surabaya)\b/.test(hay)) return "IDR";
+      if (/\b(philippines|manila|cebu|boracay)\b/.test(hay)) return "PHP";
+      if (/\b(sri lanka|colombo|kandy|galle)\b/.test(hay)) return "LKR";
+      if (/\b(turkey|istanbul|ankara|antalya)\b/.test(hay)) return "TRY";
+      if (/\b(egypt|cairo|alexandria|sharm el sheikh)\b/.test(hay)) return "EGP";
+      if (/\b(south africa|johannesburg|cape town|durban)\b/.test(hay)) return "ZAR";
+      if (/\b(new zealand|auckland|wellington|queenstown)\b/.test(hay)) return "NZD";
+
+      return "USD";
+    }
+
+    function getRateForCurrency(code) {
+      return liveRatesFromAED[code] || 1;
+    }
+
+    function formatCurrencyValue(amount, code, forceDecimals = null) {
+      const meta = CURRENCY_META[code] || { symbol: `${code} `, locale: "en-US", decimals: 2, wholeDecimals: 0 };
+      const digits = forceDecimals !== null ? forceDecimals : meta.decimals;
+      const formatted = Number(amount).toLocaleString(meta.locale, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+      return `${meta.symbol}${formatted}`;
+    }
+
+    // =========================================================================
+    // 2. CURATED HOTEL DATABASE + LIVE INTERNET OPENSTREETMAP SEARCH ENGINE
+    // =========================================================================
+    const CURATED_HOTELS_DB = {
+      "abu dhabi": [
+        { name: "The Villa Hostel - By Lunar", address: "13 Riq'at As Sirrah St - Al Khalidiyah - W7 01 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 52 681 8952", email: "contact@thevillahostelbylunar.example", lat: null, lng: null },
+        { name: "Majestic Inn Guest House", address: "Dawhat Al Hamra St - Al Hisn - W4 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 54 757 5749", email: "contact@majesticinnguesthouse.example", lat: null, lng: null },
+        { name: "Uptown Apartments by Gewan Abu Dhabi", address: "Hamdan Bin Mohammed St - Al Danah - Zone 1 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 2 404 6666", email: "contact@uptownapartmentsbygewanabudhab.example", lat: null, lng: null },
+        { name: "Nehal Hotel", address: "Hamdan Bin Mohammed St - Al Zahiyah - E13 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 2 651 8888", email: "contact@nehalhotel.example", lat: null, lng: null },
+        { name: "Al Diar Sawa Hotel Apartments", address: "Al Nahyan - E25 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 2 414 7777", email: "contact@aldiarsawahotelapartments.example", lat: null, lng: null },
+        { name: "DOWNTOWN PLAZA HOTEL APARTMENTS", address: "Hamdan Bin Mohammed St - behind Liwa Home Center - Al Danah - Zone 1 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 2 631 8586", email: "contact@downtownplazahotelapartments.example", lat: null, lng: null },
+        { name: "Capital View Home Stay Abu Dhabi", address: "Bin Khadim Building Navy Gate - Building 6 - Al Marasid St - Al Zahiyah - E16 02 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 50 205 9917", email: "contact@capitalviewhomestayabudhabi.example", lat: null, lng: null },
+        { name: "Queen Palace Hotel", address: "Zayed First ST - Al Danah - Zone 1 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 2 205 7000", email: "contact@queenpalacehotel.example", lat: null, lng: null },
+        { name: "Al Diar Mina Hotel", address: "Corniche Area - Al Meena St - Al Zahiyah - E12 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 2 678 1000", email: "contact@aldiarminahotel.example", lat: null, lng: null },
+        { name: "Phoenix Plaza Hotel Apartments", address: "old Airport Rd - behind Al Wahda Mall - Al Nahyan - Zone 1 - Abu Dhabi - United Arab Emirates", countryCode: "ae", phone: "+971 2 643 3322", email: "contact@phoenixplazahotelapartments.example", lat: null, lng: null }
+      ],
+      "dubai": [
+        { name: "Comfort Inn Hotel", address: "Al Rigga Rd - Al Muraqqabat - Deira - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 222 7393", email: "contact@comfortinnhotel.example", lat: 25.2643332, lng: 55.3221434 },
+        { name: "Fortune Pearl Hotel", address: "After Naif Signal - Omar Bin Al Khattab St - Deira - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 272 5888", email: "contact@fortunepearlhotel.example", lat: 25.27857, lng: 55.31384 },
+        { name: "City Palace Hotel", address: "Khalid Bin Al Waleed Rd - Al Raffa - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 358 5841", email: "contact@citypalacehotel.example", lat: null, lng: null },
+        { name: "Fortune Karama Hotel", address: "Street 2 C - behind ADCB - Al Karama - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 334 8777", email: "contact@fortunekaramahotel.example", lat: 25.24229, lng: 55.29821 },
+        { name: "Howard Johnson Plaza by Wyndham Dubai Deira", address: "36 26B St - Al Muraqqabat - Deira - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 597 0000", email: "contact@howardjohnsonplazadubai.example", lat: 25.265, lng: 55.32217 },
+        { name: "Concorde Deira Hotel", address: "40C Street, Near Deira Clock Tower Roundabout - Abu Baker Al Siddique St - Deira - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 201 8999", email: "contact@concordedeirahotel.example", lat: 25.25979, lng: 55.32604 },
+        { name: "Landmark Hotel, Baniyas", address: "3rd Street - Al Maktoum Hospital Road - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 228 6666", email: "contact@landmarkhotelbaniyas.example", lat: 25.26908, lng: 55.3054 },
+        { name: "Citymax Hotel Bur Dubai", address: "Kuwait St - Mankhool - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 407 8000", email: "contact@citymaxhotelburdubai.example", lat: 25.25095, lng: 55.29209 },
+        { name: "Fortune Plaza Hotel", address: "Al Nahda St - Al Twar Fifth - Al Twar 5 - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 263 5500", email: "contact@fortuneplazahotel.example", lat: 25.26686, lng: 55.38106 },
+        { name: "La Quinta by Wyndham Dubai Jumeirah", address: "33 Sheikh Rashid Rd - Al Raffa - Dubai - United Arab Emirates", countryCode: "ae", phone: "+971 4 597 4444", email: "contact@laquintadubai.example", lat: 25.249458, lng: 55.283337 }
+      ],
+      "sharjah": [
+        { name: "Ost Home Rolla Park", address: "Gym Building, 6065 Rolla Park - Flat # 511 - Al Ghuwair - Hay Al Gharb - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 50 378 2568", email: "contact@osthomerollapark.example", lat: null, lng: null },
+        { name: "Palette Sharjah Aparthotel", address: "Al Jawazat Immigration Road - Bu Danig - Hay Al Qasimiah - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 4 495 5150", email: "contact@palettesharjahaparthotel.example", lat: null, lng: null },
+        { name: "Nejoum Al Emarate Hotel Sharjah", address: "Al Ghuwair - Hay Al Gharb - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 6 563 5555", email: "contact@nejoumalemaratehotelsharjah.example", lat: null, lng: null },
+        { name: "Sharjah Royal Tulip Apartments", address: "Bu Danig - Hay Al Qasimiah - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 55 635 3924", email: "contact@sharjahroyaltulipapartments.example", lat: null, lng: null },
+        { name: "Al Maha Regency Hotel Suites", address: "Al Nad - Hay Al Qasimiah - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 6 573 8999", email: "contact@almaharegencyhotelsuites.example", lat: null, lng: null },
+        { name: "Nova Park Hotel", address: "King Faisal Road - Al Nad - Hay Al Qasimiah - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 6 572 8000", email: "contact@novaparkhotel.example", lat: null, lng: null },
+        { name: "Crystal Plaza Hotel", address: "10 Al Estiqlal St - Al Nad - Hay Al Qasimiah - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 6 572 2575", email: "contact@crystalplazahotel.example", lat: null, lng: null },
+        { name: "Al Seef Hotel", address: "Al Meena Street, Al Khan - Al Khalidiya District - Port Area - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 6 528 0099", email: "contact@alseefhotel.example", lat: null, lng: null },
+        { name: "Marhaba Resort", address: "Al Meena St - Al Khalidiya District - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 6 595 9524", email: "contact@marhabaresort.example", lat: null, lng: null },
+        { name: "Rayan Hotel", address: "Sheikh Saqr Bin Khalid Al Qasimi St - Bu Danig - Halwan - Sharjah - United Arab Emirates", countryCode: "ae", phone: "+971 6 572 0222", email: "contact@rayanhotel.example", lat: null, lng: null }
+      ],
+      "ras al khaimah": [
+        { name: "Camphor Hotel L L C", address: "Al Qussaidat - AREA - Ras Al Khaimah - United Arab Emirates", countryCode: "ae", phone: "+971 54 706 5300", email: "contact@camphorhotelllc.example", lat: null, lng: null },
+        { name: "Al Zain Hotel", address: "Nakheel Street - Al Hudeeba - Ras Al Khaimah - United Arab Emirates", countryCode: "ae", phone: "+971 7 227 2399", email: "contact@alzainhotel.example", lat: null, lng: null },
+        { name: "Holiday homes", address: "Dafan Ras Al Khaimah - Ras Al Khaimah - United Arab Emirates", countryCode: "ae", phone: "+971 50 516 8833", email: "contact@holidayhomes.example", lat: null, lng: null },
+        { name: "The Saj Hotel Apartments", address: "Al Nakheel - Ras Al Khaimah - United Arab Emirates", countryCode: "ae", phone: "+971 7 233 5848", email: "contact@thesajhotelapartments.example", lat: null, lng: null },
+        { name: "Citymax Hotel Ras Al Khaimah", address: "Bin Daher St - Al Nakheel - Ras Al Khaimah - United Arab Emirates", countryCode: "ae", phone: "+971 7 207 3700", email: "contact@citymaxhotelrasalkhaimah.example", lat: null, lng: null }
+      ],
+      "kuala lumpur": [
+        { name: "Hotel wings Kuala Lumpur", address: "Jln Bunus, City Centre, 50100 Wilayah perseketuan, Wilayah Persekutuan Kuala Lumpur, Malaysia", countryCode: "my", phone: "+60 11-1102 7004", email: "contact@hotelwingskualalumpur.example", lat: null, lng: null },
+        { name: "Batu Caves Hotel", address: "33, Jalan Medan Selayang 1, Medan Selayang, 68100 Batu Caves, Selangor, Malaysia", countryCode: "my", phone: "+60 3-6177 5912", email: "contact@batucaveshotel.example", lat: null, lng: null },
+        { name: "RAS HOTEL", address: "ln Bukit Bintang, Bukit Bintang, 55100 Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur, Malaysia", countryCode: "my", phone: "+60 18-662 8748", email: "contact@rashotel.example", lat: null, lng: null },
+        { name: "The Explorers Guesthouse", address: "Jalan Tun H S Lee, City Centre, 50000 Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur, Malaysia", countryCode: "my", phone: "+60 3-2022 2200", email: "contact@theexplorersguesthouse.example", lat: null, lng: null },
+        { name: "Casavilla Hotel", address: "alan Pudu Lama, Bukit Bintang, 50200 Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur, Malaysia", countryCode: "my", phone: "+60 16-600 6430", email: "contact@casavillahotel.example", lat: null, lng: null }
+      ],
+      "doha": [
+        { name: "Grand Regal Hotel", address: "Near Qatar Islamic Museum, Ras Abu Abboud St, Doha, Qatar", countryCode: "qa", phone: "+974 4409 4444", email: "contact@grandregalhotel.example", lat: null, lng: null },
+        { name: "Palm Inn Hotel Doha", address: "Abu Al Qasim Al Shabi St, Doha, Qatar", countryCode: "qa", phone: "+974 4048 3977", email: "contact@palminnhoteldoha.example", lat: null, lng: null },
+        { name: "DOHA DYNASTY HOTEL", address: "7GMP+FX9, Al Mahar St, Doha, Qatar", countryCode: "qa", phone: "+974 4449 9222", email: "contact@dohadynastyhotel.example", lat: null, lng: null },
+        { name: "Al Liwan Suites Doha", address: "27 Umm Ghuwailina St, Doha, Qatar", countryCode: "qa", phone: "+974 4424 2888", email: "contact@alliwansuitesdoha.example", lat: null, lng: null },
+        { name: "Sovereign Hotel", address: "Building No 17, 840 Addi Bin Zaid, Doha, Qatar", countryCode: "qa", phone: "+974 4437 0726", email: "contact@sovereignhotel.example", lat: null, lng: null }
+      ],
+      "riyadh": [
+        { name: "Meral Crown Hotel", address: "Abi Jafar Al Mansour St, Ghirnatah, مخرج 9, Riyadh 13241, Saudi Arabia", countryCode: "sa", phone: "+966 11 400 1777", email: "contact@meralcrownhotel.example", lat: null, lng: null },
+        { name: "Quiet Rooms Suites 6 By Quiet Rooms", address: "7695 4177 Najah Street, Al Yarmuk, Riyadh 13251, Saudi Arabia", countryCode: "sa", phone: "+966 50 834 1370", email: "contact@quietroomssuites6byquietrooms.example", lat: null, lng: null },
+        { name: "Tayba Alkubra Hostel", address: "Prince Mansour Bin Abdulaziz St, Al Wizarat, Riyadh 12626, Saudi Arabia", countryCode: "sa", phone: "+966 55 794 9073", email: "contact@taybaalkubrahostel.example", lat: null, lng: null },
+        { name: "Dancenter Hotel AL Olaya", address: "90 Off, Olaya St, Al Olaya, Riyadh 11361, Riyadh 12221, Saudi Arabia", countryCode: "sa", phone: "+966 11 506 0686", email: "contact@dancenterhotelalolaya.example", lat: null, lng: null },
+        { name: "Rose Garden Hotel", address: "King Abdulaziz Rd, Ad Dhubbat, Riyadh 12623, Saudi Arabia", countryCode: "sa", phone: "+966 11 292 0534", email: "contact@rosegardenhotel.example", lat: null, lng: null }
+      ],
+      "muscat": [
+        { name: "Heritage Hostel Muscat Backpackers", address: "villa number 1371 A, HCV3+43H Azaibah street, Muscat, Oman", countryCode: "om", phone: "+968 7825 9140", email: "contact@heritagehostelmuscatbackpackers.example", lat: null, lng: null },
+        { name: "House of Nomads - Hostel", address: "H9RM+G92, Muscat 113, Oman", countryCode: "om", phone: "+968 9505 7101", email: "contact@houseofnomadshostel.example", lat: null, lng: null },
+        { name: "RIWAQ HOSTEL", address: "villa number 1371 , HCV3+43H Azaibah street, Muscat, Oman", countryCode: "om", phone: "+968 9232 5316", email: "contact@riwaqhostel.example", lat: null, lng: null },
+        { name: "Cozy Vibes Hostel", address: "Al Safat St, Muscat, Oman", countryCode: "om", phone: "+968 9529 3580", email: "contact@cozyvibeshostel.example", lat: null, lng: null },
+        { name: "Savoy Inn Hotel", address: "126 An Noor Street, Muscat, Oman", countryCode: "om", phone: "+968 9547 5611", email: "contact@savoyinnhotel.example", lat: null, lng: null }
+      ],
+      "dammam": [
+        { name: "Eastyard Dammam Hotel", address: "Khaleej Rd, Al-Hamra'a, Dammam 32422, Saudi Arabia", countryCode: "sa", phone: "+966 13 833 3322", email: "contact@eastyarddammamhotel.example", lat: null, lng: null },
+        { name: "Onesen Serviced Apartments 4", address: "7312 28th, District, Al Aziziyah, Dammam 32424, Saudi Arabia", countryCode: "sa", phone: "+966 53 344 0119", email: "contact@onesenservicedapartments4.example", lat: null, lng: null },
+        { name: "Time Dammam Residence", address: "Al Badi, Dammam 31411, Saudi Arabia", countryCode: "sa", phone: "+966 13 803 8960", email: "contact@timedammamresidence.example", lat: null, lng: null },
+        { name: "Golden Tulip Corniche Dammam", address: "7832 18th Street, Az Zuhur, Dammam 32423, Saudi Arabia", countryCode: "sa", phone: "+966 9200 04954", email: "contact@goldentulipcornichedammam.example", lat: null, lng: null },
+        { name: "The Gate Hotel & Apartments", address: "King Abdullah Street, Teiba District, Dammam 32273, Saudi Arabia", countryCode: "sa", phone: "+966 13 813 7980", email: "contact@thegatehotelapartments.example", lat: null, lng: null }
+      ],
+      "jeddah": [
+        { name: "Golden New Hira Hotel", address: "Hira St, Al Marwah, Jeddah 23544, Saudi Arabia", countryCode: "sa", phone: "+966 9200 32954", email: "contact@goldennewhirahotel.example", lat: null, lng: null },
+        { name: "Green Leaf Hotel", address: "2593 Qouraish, Al Bawadi, Jeddah 23443, Saudi Arabia", countryCode: "sa", phone: "+966 12 619 9994", email: "contact@greenleafhotel.example", lat: null, lng: null },
+        { name: "Carawan Hotel Jeddah", address: "Muhammad Zaidan, Al Naeem, Jeddah 23526, Saudi Arabia", countryCode: "sa", phone: "+966 55 886 4164", email: "contact@carawanhoteljeddah.example", lat: null, lng: null },
+        { name: "Golden New Al Safa Hotel", address: "Prince Mutaib bin Abdulaziz Rd, Al-Safa, Jeddah 23452, Saudi Arabia", countryCode: "sa", phone: "+966 54 773 7052", email: "contact@goldennewalsafahotel.example", lat: null, lng: null },
+        { name: "AREEN ALNAEEM HOTEL", address: "Muhammad Zaidan, Al Naeem, Jeddah 23526, Saudi Arabia", countryCode: "sa", phone: "+966 55 405 5911", email: "contact@areenalnaeemhotel.example", lat: null, lng: null }
+      ],
+      "manama": [
+        { name: "SUMMERLAND HOTEL", address: "17, Road2001,Block320, طرفة بن العبد، Manama 300, Bahrain", countryCode: "bh", phone: "+973 7792 4200", email: "contact@summerlandhotel.example", lat: null, lng: null },
+        { name: "Frsan Plaza", address: "6J86+R6R, Manama 340, Bahrain", countryCode: "bh", phone: "+973 1782 7788", email: "contact@frsanplaza.example", lat: null, lng: null },
+        { name: "Juffair Grand Hotel", address: "Flat 0, Bldg, 676 Rd No 4015, Manama, Bahrain", countryCode: "bh", phone: "+973 3885 0007", email: "contact@juffairgrandhotel.example", lat: null, lng: null },
+        { name: "Happy Days Hotel", address: "Building 395, Block 319, Rd No 1912, Manama 1219, Bahrain", countryCode: "bh", phone: "+973 1729 0555", email: "contact@happydayshotel.example", lat: null, lng: null },
+        { name: "The Jewel Hotel Bahrain", address: "Off Bani Otbah Avenue, Road 2608, Manama 326, Bahrain", countryCode: "bh", phone: "+973 1616 8791", email: "contact@thejewelhotelbahrain.example", lat: null, lng: null }
+      ],
+      "bangkok": [
+        { name: "Youyen Hostel", address: "Thanon Song Prapha, Si Kan, Don Mueang, Bangkok 10210, Thailand", countryCode: "th", phone: "+66 83 789 5388", email: "contact@youyenhostel.example", lat: null, lng: null },
+        { name: "Sleepcase Hostel", address: "117 Saranakhom 2 Alley, Si Kan, Don Mueang, Bangkok 10210, Thailand", countryCode: "th", phone: "+66 82 945 8661", email: "contact@sleepcasehostel.example", lat: null, lng: null },
+        { name: "Doctor Alien Hostel", address: "49 Alley, Si Kan, Khet Don Mueang, Bangkok 10210, Thailand", countryCode: "th", phone: "+66 84 555 0205", email: "contact@doctoralienhostel.example", lat: null, lng: null },
+        { name: "Akkara Hostel Donmuang", address: "32, Si Kan, Don Mueang, Bangkok 10210, Thailand", countryCode: "th", phone: "+66 97 295 8458", email: "contact@akkarahosteldonmuang.example", lat: null, lng: null },
+        { name: "D Heart Homestay", address: "4/1, 2 Si Kan, Don Mueang, Bangkok 10210, Thailand", countryCode: "th", phone: "+66 86 363 4408", email: "contact@dhearthomestay.example", lat: null, lng: null }
+      ],
+      "london": [
+        { name: "The Cumberland Hotel London", address: "Great Cumberland Place, Marble Arch, London W1H 7DL, United Kingdom", countryCode: "gb", phone: "+44 20 7523 5053", email: "reservations@thecumberland.com", lat: 51.5141, lng: -0.1583 },
+        { name: "Park Plaza Westminster Bridge", address: "200 Westminster Bridge Rd, Lambeth, London SE1 7UT, United Kingdom", countryCode: "gb", phone: "+44 333 400 6112", email: "ppwlres@pphe.com", lat: 51.5011, lng: -0.1173 }
+      ],
+      "singapore": [
+        { name: "Campbell Inn", address: "50 Campbell Ln, Singapore 209922", countryCode: "sg", phone: "+65 8813 1023", email: "contact@campbellinn.example", lat: null, lng: null },
+        { name: "Rucksack Inn Tyrwhitt Road - Lavender", address: "153A Tyrwhitt Rd, Singapore 207566", countryCode: "sg", phone: "+65 8979 5770", email: "contact@rucksackinntyrwhittroadlavender.example", lat: null, lng: null },
+        { name: "Meadows Hostel", address: "7 Hamilton Rd, Singapore 209178", countryCode: "sg", phone: "+65 6298 1323", email: "contact@meadowshostel.example", lat: null, lng: null },
+        { name: "Rucksack Inn Temple Street - China Town", address: "52 Temple St, Singapore 058597", countryCode: "sg", phone: "+65 8994 7034", email: "contact@rucksackinntemplestreetchinatown.example", lat: null, lng: null },
+        { name: "Amrise Hotel Kitchener", address: "230 Jln Besar, Singapore 208906", countryCode: "sg", phone: "+65 6426 0999", email: "contact@amrisehotelkitchener.example", lat: null, lng: null }
+      ],
+      "mumbai": [
+        { name: "The Taj Mahal Tower Mumbai", address: "Apollo Bunder, Colaba, Mumbai, Maharashtra 400001, India", countryCode: "in", phone: "+91 22 6665 3366", email: "tmhbc.bom@tajhotels.com", lat: 18.9217, lng: 72.8332 },
+        { name: "Trident Nariman Point", address: "CR 2 Nariman Point, Netaji Subhash Chandra Bose Rd, Mumbai 400021, India", countryCode: "in", phone: "+91 22 6632 4343", email: "reservations@tridenthotels.com", lat: 18.9275, lng: 72.8213 }
+      ],
+      "chennai": [
+        { name: "ITC Grand Chola Chennai", address: "63 Mount Road, Guindy, Chennai, Tamil Nadu 600032, India", countryCode: "in", phone: "+91 44 2220 0000", email: "reservations@itchotels.in", lat: 13.0108, lng: 80.2206 },
+        { name: "The Leela Palace Chennai", address: "Adyar Seaface, MRC Nagar, Chennai, Tamil Nadu 600028, India", countryCode: "in", phone: "+91 44 3366 1234", email: "reservations@theleela.com", lat: 13.0169, lng: 80.2741 }
+      ],
+      "new york": [
+        { name: "The Manhattan at Times Square Hotel", address: "790 7th Avenue, Midtown Manhattan, New York, NY 10019, United States", countryCode: "us", phone: "+1 212 581 3300", email: "reservations@manhattanhoteltimessquare.com", lat: 40.7624, lng: -73.9826 },
+        { name: "Hilton Garden Inn Times Square", address: "790 Eighth Avenue, Hell's Kitchen, New York, NY 10019, United States", countryCode: "us", phone: "+1 212 581 7000", email: "nyc.reservations@hilton.com", lat: 40.7611, lng: -73.9868 }
+      ]
+    };
+
+    const OFFLINE_ONLY_DESTINATIONS = new Set([
+      "dubai", "abu dhabi", "sharjah", "ras al khaimah", "kuala lumpur",
+      "muscat", "doha", "riyadh", "dammam", "jeddah", "manama",
+      "singapore", "bangkok"
+    ]);
+
+    const ROOM_PHOTOS = [
+      "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=400&q=80",
+      "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=400&q=80",
+      "https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=400&q=80",
+      "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=400&q=80",
+      "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=400&q=80"
+    ];
+
+    const EXPEDIA_ROOMS_BY_PAX = {
+      1: [
+        "Basic Room with Single Bed",
+        "Standard Single Room",
+        "Classic Single Room",
+        "Economy Room with 1 Twin Bed",
+        "Superior Single Room"
+      ],
+      2: [
+        "Classic Room with Double Bed",
+        "Standard Double Room",
+        "Kingsize Bed Room",
+        "Deluxe Room with Queen Bed",
+        "Superior Double Bed Room",
+        "Junior Suite"
+      ],
+      3: [
+        "Triple Room with Double and Single Bed",
+        "Deluxe Triple Room",
+        "Junior Suite with Extra Bed",
+        "Superior Room with 1 King & 1 Twin Bed",
+        "Family Classic Room"
+      ],
+      4: [
+        "Family Suite with Two Double Beds",
+        "Two-Bedroom Deluxe Suite",
+        "Executive Family Room with 2 King Beds",
+        "Quadruple Classic Room",
+        "Grand Family Suite"
+      ]
+    };
+
+    function pickExpediaRoomForPax(paxCount, currentRoom = "") {
+      const bucketKey = paxCount >= 4 ? 4 : Math.max(1, paxCount);
+      const options = EXPEDIA_ROOMS_BY_PAX[bucketKey];
+      if (options.length === 1) return options[0];
+      let picked = options[randomInt(0, options.length - 1)];
+      if (picked === currentRoom) {
+        picked = options[(options.indexOf(picked) + 1) % options.length];
+      }
+      return picked;
+    }
+
+    const state = {
+      template: "ref1",
+      city: "Abu Dhabi",
+      currency: "AED",
+      hotel: {
+        name: "Al Diar Dana Hotel",
+        address: "10th Street, Tourist Club Area, Abu Dhabi, 47300 United Arab Emirates",
+        countryCode: "ae",
+        phone: "+971 2 645 6000",
+        email: "reservations@aldiardana.com",
+        lat: 24.4962,
+        lng: 54.3778,
+        source: "Curated Database"
+      },
+      checkin: "2026-12-04",
+      checkout: "2026-12-23",
+      guests: [
+        { title: "Mr.", name: "", type: "Adult" }
+      ],
+      random: {
+        expediaConfirmation: "",
+        expediaItinerary: "",
+        expediaRoomType: "Classic Single Room",
+        mmtBookingId: "",
+        mmtPnr: "",
+        mmtStars: 3,
+        mmtGuestEmail: "",
+        mmtGuestPhone: "",
+        bookingConf: "",
+        bookingPin: "",
+        amountAED: 1570,
+        roomPhotoUrl: ROOM_PHOTOS[0],
+        mapDataUrl: null
+      }
+    };
+
+    function generateUUID() {
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
+        const r = (Math.random() * 16) | 0;
+        const v = c === "x" ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    }
+
+    function randomDigits(len) {
+      let s = "";
+      for (let i = 0; i < len; i++) {
+        s += Math.floor(Math.random() * 10);
+      }
+      return s;
+    }
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generateRandomIndianPhone(prevPhone = "") {
+      let phone = "";
+      do {
+        phone = `+91 9${randomDigits(9)}`;
+      } while (phone === prevPhone);
+      return phone;
+    }
+
+    function generateGuestEmailFromName(guestName, prevEmail = "") {
+      const domains = ["gmail.com", "yahoo.com", "outlook.com", "gmail.com", "yahoo.co.in", "hotmail.com"];
+      const cleaned = (guestName || "guest traveler")
+        .toLowerCase()
+        .replace(/[^a-z\s]/g, " ")
+        .trim();
+
+      const parts = cleaned.split(/\s+/).filter(Boolean);
+      const first = parts[0] || "guest";
+      const last = parts.length > 1 ? parts[parts.length - 1] : "";
+
+      let email = "";
+      let attempts = 0;
+
+      do {
+        const pattern = randomInt(1, 5);
+        const numSuffix = randomInt(0, 1) === 0
+          ? String(randomInt(11, 99))
+          : String(randomInt(101, 9999));
+
+        let localPart = "";
+        if (!last) {
+          localPart = `${first}${numSuffix}`;
+        } else if (pattern === 1) {
+          localPart = `${first}.${last}${numSuffix}`;
+        } else if (pattern === 2) {
+          localPart = `${first}${last}${numSuffix}`;
+        } else if (pattern === 3) {
+          localPart = `${first}_${last}${randomInt(10, 99)}`;
+        } else if (pattern === 4) {
+          localPart = `${first[0]}${last}${numSuffix}`;
+        } else {
+          localPart = `${last}.${first}${randomInt(10, 999)}`;
+        }
+
+        const domain = domains[randomInt(0, domains.length - 1)];
+        email = `${localPart}@${domain}`;
+        attempts++;
+      } while (email === prevEmail && attempts < 10);
+
+      return email;
+    }
+
+    function refreshGuestContactDetails() {
+      const primaryName = state.guests[0]?.name || "";
+      state.random.mmtGuestEmail = generateGuestEmailFromName(primaryName, state.random.mmtGuestEmail);
+      state.random.mmtGuestPhone = generateRandomIndianPhone(state.random.mmtGuestPhone);
+    }
+
+    function regenerateRandomData(skipRender = false) {
+      state.random.expediaConfirmation = generateUUID();
+      state.random.expediaItinerary = "720" + randomDigits(11);
+      state.random.expediaRoomType = pickExpediaRoomForPax(state.guests.length, state.random.expediaRoomType);
+      state.random.mmtBookingId = "AH" + randomDigits(14);
+      state.random.mmtPnr = "19" + randomDigits(8);
+      state.random.mmtStars = randomInt(3, 5);
+      refreshGuestContactDetails();
+      state.random.bookingConf = `${randomInt(1000, 9999)}.${randomInt(100, 999)}.${randomInt(100, 999)}`;
+      state.random.bookingPin = String(randomInt(1000, 9999));
+      state.random.amountAED = randomInt(1400, 2500);
+      state.random.roomPhotoUrl = ROOM_PHOTOS[randomInt(0, ROOM_PHOTOS.length - 1)];
+
+      if (!skipRender) {
+        updatePaxRuleBadge();
+        renderVoucher();
+        showToast(`Generated fresh IDs & ${state.currency} price`);
+      }
+    }
+
+    function parseLocalDate(dateStr) {
+      if (!dateStr) return new Date();
+      const [y, m, d] = dateStr.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function calculateNights(checkinStr, checkoutStr) {
+      const d1 = parseLocalDate(checkinStr);
+      const d2 = parseLocalDate(checkoutStr);
+      const diffMs = d2 - d1;
+      const nights = Math.round(diffMs / (1000 * 60 * 60 * 24));
+      return nights > 0 ? nights : 1;
+    }
+
+    function fmtExpediaHeaderDate(dateStr) {
+      const d = parseLocalDate(dateStr);
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    function fmtExpediaDayDate(dateStr) {
+      const d = parseLocalDate(dateStr);
+      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
+    }
+
+    function fmtMMTDate(dateStr) {
+      const d = parseLocalDate(dateStr);
+      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const dayNum = String(d.getDate()).padStart(2, "0");
+      return `${days[d.getDay()]}, ${dayNum} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    function getBookedOnDateFormatted() {
+      const today = new Date();
+      today.setDate(today.getDate() - 2);
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const dayNum = String(today.getDate()).padStart(2, "0");
+      return `${dayNum} ${months[today.getMonth()]} ${today.getFullYear()}`;
+    }
+
+
+    function formatGPSCoordinates(lat, lng) {
+      if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return "Not available";
+      lat = Number(lat);
+      lng = Number(lng);
+      const latDir = lat >= 0 ? "N" : "S";
+      const lngDir = lng >= 0 ? "E" : "W";
+      const absLat = Math.abs(lat);
+      const absLng = Math.abs(lng);
+      const latDeg = String(Math.floor(absLat)).padStart(3, "0");
+      const latMin = ((absLat - Math.floor(absLat)) * 60).toFixed(3).padStart(6, "0");
+      const lngDeg = String(Math.floor(absLng)).padStart(3, "0");
+      const lngMin = ((absLng - Math.floor(absLng)) * 60).toFixed(3).padStart(6, "0");
+      return `${latDir} ${latDeg}° ${latMin}, ${lngDir} ${lngDeg}° ${lngMin}`;
+    }
+
+    function buildAddressFromOsmTags(tags, fallbackDisplayName = "", cityRaw = "") {
+      const t = tags || {};
+      const streetLine = [t["addr:housenumber"], t["addr:street"] || t["addr:road"]].filter(Boolean).join(" ").trim();
+      const areaLine = [
+        t["addr:suburb"] || t["addr:neighbourhood"] || t["addr:quarter"] || t["addr:district"],
+        t["addr:city"] || t["addr:town"] || t["addr:municipality"] || cityRaw,
+        t["addr:postcode"],
+        t["addr:country"]
+      ].filter(Boolean);
+
+      const combinedParts = [streetLine, ...areaLine].filter(Boolean);
+      if (combinedParts.length >= 2) {
+        return combinedParts.join(", ");
+      }
+
+      if (fallbackDisplayName) {
+        const cleaned = fallbackDisplayName
+          .split(",")
+          .map(p => p.trim())
+          .filter(Boolean)
+          .slice(0, 5);
+        if (cleaned.length > 0) {
+          return cleaned.join(", ");
+        }
+      }
+
+      return "";
+    }
+
+    function generateHotelEmailFromName(hotelName, countryCode = "") {
+      const slug = String(hotelName || "hotel")
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "")
+        .replace(/^[0-9]+/, "") || "hotel";
+      const suffixByCountry = {
+        ae: "ae", my: "my", om: "om", qa: "qa", sa: "sa", bh: "bh",
+        sg: "sg", th: "th", gb: "uk", in: "co.in", us: "us", au: "au",
+        jp: "jp", fr: "fr", de: "de", lk: "lk", mv: "mv", id: "id"
+      };
+      const suffix = suffixByCountry[String(countryCode || "").toLowerCase()] || "com";
+      const prefixes = ["booking", "reservation", "support", "customercare", "info", "confirmation"];
+      const hash = [...slug].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+      const prefix = prefixes[hash % prefixes.length];
+      return `${prefix}@${slug}.${suffix}`;
+    }
+
+    function buildHotelRecordFromNameAndAddress(name, address, lat, lng, sourceLabel, tags = {}, countryCode = "") {
+      const cleanName = String(name || "").trim();
+      return {
+        name: cleanName,
+        address: address.trim(),
+        countryCode: (countryCode || "").toLowerCase(),
+        phone: tags.phone || tags["contact:phone"] || "",
+        email: (() => {
+          const suppliedEmail = tags.email || tags["contact:email"] || "";
+          return suppliedEmail && !/\.example$/i.test(suppliedEmail)
+            ? suppliedEmail
+            : generateHotelEmailFromName(cleanName, countryCode);
+        })(),
+        lat: parseFloat(lat),
+        lng: parseFloat(lng),
+        source: sourceLabel
+      };
+    }
+
+    async function searchRealHotelsViaNominatim(cityRaw) {
+      const queries = [
+        `hotel in ${cityRaw}`,
+        `hotels ${cityRaw}`
+      ];
+
+      for (const q of queries) {
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&namedetails=1&q=${encodeURIComponent(q)}&limit=50`;
+          const res = await fetch(url, { headers: { "Accept-Language": "en" } });
+          if (!res.ok) continue;
+          const items = await res.json();
+          if (!Array.isArray(items) || items.length === 0) continue;
+
+          const parsed = items
+            .map(item => {
+              const rawTitle = (item.name || (item.display_name || "").split(",")[0] || "").trim();
+              const addr = item.address || {};
+              const streetLine = [addr.house_number, addr.road].filter(Boolean).join(" ").trim();
+              const locality = addr.suburb || addr.neighbourhood || addr.city_district || addr.quarter || "";
+              const cityPart = addr.city || addr.town || addr.village || addr.state_district || cityRaw;
+              const postcode = addr.postcode || "";
+              const country = addr.country || "";
+
+              const formattedAddr = [streetLine, locality, cityPart, postcode, country]
+                .filter(Boolean)
+                .join(", ") || (item.display_name || "").split(",").slice(0, 4).join(", ").trim();
+
+              return {
+                name: rawTitle,
+                address: formattedAddr,
+                countryCode: (addr.country_code || "").toLowerCase(),
+                lat: parseFloat(item.lat),
+                lng: parseFloat(item.lon),
+                tags: {}
+              };
+            })
+            .filter(h =>
+              h.name &&
+              h.address &&
+              !Number.isNaN(h.lat) &&
+              !Number.isNaN(h.lng) &&
+              h.name.toLowerCase() !== cityRaw.toLowerCase()
+            );
+
+          if (parsed.length > 0) {
+            return parsed;
+          }
+        } catch (_) {}
+      }
+
+      return [];
+    }
+
+    async function searchRealHotelsViaOverpass(cityRaw) {
+      try {
+        const geoRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&q=${encodeURIComponent(cityRaw)}&limit=1`,
+          { headers: { "Accept-Language": "en" } }
+        );
+        const geoData = await geoRes.json();
+        if (!Array.isArray(geoData) || geoData.length === 0) return [];
+
+        const centerLat = parseFloat(geoData[0].lat);
+        const centerLng = parseFloat(geoData[0].lon);
+        const cityCountryCode = (geoData[0].address?.country_code || "").toLowerCase();
+
+        const overpassQuery = `
+          [out:json][timeout:10];
+          (
+            node["tourism"="hotel"]["name"](around:20000,${centerLat},${centerLng});
+            way["tourism"="hotel"]["name"](around:20000,${centerLat},${centerLng});
+            relation["tourism"="hotel"]["name"](around:20000,${centerLat},${centerLng});
+          );
+          out center 100;
+        `;
+
+        const ovRes = await fetch("https://overpass-api.de/api/interpreter", {
+          method: "POST",
+          body: overpassQuery
+        });
+        if (!ovRes.ok) return [];
+
+        const ovData = await ovRes.json();
+        const elements = Array.isArray(ovData.elements) ? ovData.elements : [];
+
+        const results = [];
+        for (const el of elements) {
+          const t = el.tags || {};
+          const name = (t.name || t["name:en"] || "").trim();
+          const lat = el.lat ?? el.center?.lat;
+          const lng = el.lon ?? el.center?.lon;
+          if (!name || lat == null || lng == null) continue;
+
+          // Use address tags where available; resolve the chosen property's full
+          // postal address once after selection rather than reverse-geocoding 100 results.
+          const address = buildAddressFromOsmTags(t, "", cityRaw);
+          results.push({
+            name,
+            address,
+            countryCode: cityCountryCode,
+            lat: parseFloat(lat),
+            lng: parseFloat(lng),
+            tags: t
+          });
+        }
+
+        return results;
+      } catch (_) {
+        return [];
+      }
+    }
+
+    async function resolveFullHotelAddress(hotel, cityRaw) {
+      if (hotel.address && hotel.address.split(",").filter(Boolean).length >= 3) return hotel.address;
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${hotel.lat}&lon=${hotel.lng}`;
+        const res = await fetch(url, { headers: { "Accept-Language": "en" } });
+        if (res.ok) {
+          const data = await res.json();
+          const a = data.address || {};
+          const street = [a.house_number, a.road].filter(Boolean).join(" ");
+          const area = a.suburb || a.neighbourhood || a.city_district || a.quarter || "";
+          const city = a.city || a.town || a.village || a.municipality || cityRaw;
+          const full = [street, area, city, a.state, a.postcode, a.country].filter(Boolean).join(", ");
+          if (full) return full;
+          if (data.display_name) return data.display_name;
+        }
+      } catch (err) {
+        console.warn("Could not resolve full hotel address:", err);
+      }
+      return hotel.address || `${cityRaw} (street address not listed in OpenStreetMap)`;
+    }
+
+    // Normalize the user's requested destination spellings and country aliases.
+    // Qatar is represented by Doha; Bahrain by Manama; Thailand by Bangkok.
+    function normalizeHotelCity(cityRaw) {
+      const raw = String(cityRaw || "").trim().toLowerCase().replace(/[-‐‑‒–—]+/g, " ").replace(/\s+/g, " ");
+      const aliases = {
+        "ras al khaima": "ras al khaimah",
+        "rasalkhaima": "ras al khaimah",
+        "kuala lumbur": "kuala lumpur",
+        "kualalumpur": "kuala lumpur",
+        "muscut": "muscat",
+        "qatar": "doha",
+        "bahrain": "manama",
+        "thailand": "bangkok"
+      };
+      return aliases[raw] || raw;
+    }
+
+    async function fetchRandomHotelForCity(showNotification = false) {
+      const cityRaw = document.getElementById("cityInput").value.trim() || "Abu Dhabi";
+      state.city = cityRaw;
+      const cityKey = normalizeHotelCity(cityRaw);
+
+      state.currency = detectCurrencyFromCountryAndAddress("", "", cityRaw);
+      updateCurrencyBadge();
+
+      const statusEl = document.getElementById("hotelFetchStatus");
+      const hasOfflinePool = Array.isArray(CURATED_HOTELS_DB[cityKey]) && CURATED_HOTELS_DB[cityKey].length > 0;
+      const offlineOnly = OFFLINE_ONLY_DESTINATIONS.has(cityKey);
+      statusEl.textContent = hasOfflinePool ? "Selecting a saved hotel..." : (offlineOnly ? "Waiting for saved hotel records..." : "Searching hotels online...");
+      statusEl.className = "text-[11px] font-semibold text-amber-600 animate-pulse";
+      const shuffleBtn = document.getElementById("shuffleHotelBtn");
+      if (shuffleBtn) shuffleBtn.disabled = true;
+
+      try {
+        // Specified destinations use the bundled records without a runtime search.
+        // Other destinations retain the original online OpenStreetMap search.
+        let candidates = hasOfflinePool
+          ? CURATED_HOTELS_DB[cityKey].map(h => ({ ...h, source: "Preloaded Hotel Database", tags: {} }))
+          : (hotelPoolsByCity.get(cityKey) || []);
+        if (!hasOfflinePool && offlineOnly) {
+          statusEl.textContent = "No saved hotels for this city yet — add its hotel list";
+          statusEl.className = "text-[11px] font-semibold text-rose-600";
+          showToast(`No saved hotel records for ${cityRaw} yet. Online search is disabled for this destination.`);
+          return;
+        }
+        if (!hasOfflinePool && !candidates.length) {
+          const [nominatimHotels, overpassHotels] = await Promise.all([
+            searchRealHotelsViaNominatim(cityRaw),
+            searchRealHotelsViaOverpass(cityRaw)
+          ]);
+
+          const combined = [...nominatimHotels, ...overpassHotels];
+          const unique = new Map();
+          combined.forEach(h => {
+            const key = `${String(h.name || "").toLowerCase().trim()}|${Number(h.lat).toFixed(5)}|${Number(h.lng).toFixed(5)}`;
+            if (!h.name || !Number.isFinite(Number(h.lat)) || !Number.isFinite(Number(h.lng))) return;
+            const existing = unique.get(key);
+            if (!existing || (h.address || "").length > (existing.address || "").length) unique.set(key, h);
+          });
+
+          candidates = Array.from(unique.values()).filter(h =>
+            h.name && h.name.toLowerCase() !== cityKey &&
+            !/^(restaurant|hostel|guest house|apartment)$/i.test(h.name)
+          );
+
+          // Use only properties found by the live map search; never substitute
+          // a hard-coded hotel from another city or a guessed hotel listing.
+          hotelPoolsByCity.set(cityKey, candidates);
+        }
+
+        if (candidates.length) {
+          let seen = hotelSeenByCity.get(cityKey) || new Set();
+          let available = candidates.filter(h => !seen.has(`${h.name}|${Number(h.lat).toFixed(5)}|${Number(h.lng).toFixed(5)}`));
+
+          // Start a fresh cycle only after every discovered hotel has appeared.
+          if (!available.length) {
+            seen = new Set();
+            available = [...candidates];
+          }
+
+          const chosenRaw = available[randomInt(0, available.length - 1)];
+          const chosenKey = `${chosenRaw.name}|${Number(chosenRaw.lat).toFixed(5)}|${Number(chosenRaw.lng).toFixed(5)}`;
+          seen.add(chosenKey);
+          hotelSeenByCity.set(cityKey, seen);
+
+          const chosen = buildHotelRecordFromNameAndAddress(
+            chosenRaw.name,
+            chosenRaw.address || "",
+            chosenRaw.lat,
+            chosenRaw.lng,
+            chosenRaw.source || "OpenStreetMap live search",
+            chosenRaw.tags || {},
+            chosenRaw.countryCode || ""
+          );
+          // Preserve contact details stored directly on curated database records.
+          // The record builder reads OSM tags, but curated entries keep phone/email
+          // as top-level fields; without this merge those values were discarded.
+          chosen.phone = chosenRaw.phone || chosen.phone || "";
+          chosen.email = (chosenRaw.email && !/\.example$/i.test(chosenRaw.email))
+            ? chosenRaw.email
+            : (chosen.email || "");
+          if (!hasOfflinePool) chosen.address = await resolveFullHotelAddress(chosen, cityRaw);
+          if (!chosen.email || /\.example$/i.test(chosen.email)) {
+            chosen.email = generateHotelEmailFromName(chosen.name, chosen.countryCode);
+          }
+          state.hotel = chosen;
+          state.currency = detectCurrencyFromCountryAndAddress(chosen.countryCode, chosen.address, state.city);
+          await updateHotelUIAndMap(showNotification);
+          statusEl.textContent = `${hasOfflinePool ? "Saved" : "Found"} ${candidates.length} properties • rotating`;
+          return;
+        }
+
+        statusEl.textContent = "No hotel records found";
+        statusEl.className = "text-[11px] font-semibold text-rose-600";
+        showToast(`No real hotel listings found for ${cityRaw}. Try a nearby city or different spelling.`);
+      } catch (err) {
+        console.error("Hotel search failed:", err);
+        statusEl.textContent = "Search failed — retry";
+        statusEl.className = "text-[11px] font-semibold text-rose-600";
+        showToast("Hotel search failed. Please try again.");
+      } finally {
+        if (shuffleBtn) shuffleBtn.disabled = false;
+      }
+    }
+
+        function updateCurrencyBadge() {
+      const badge = document.getElementById("detectedCurrencyTag");
+      if (badge) {
+        badge.textContent = `${state.currency}${fxRatesLoaded ? " • Live FX" : ""}`;
+      }
+    }
+
+    async function updateHotelUIAndMap(showNotification) {
+      const statusEl = document.getElementById("hotelFetchStatus");
+      statusEl.textContent = state.hotel.source;
+      statusEl.className = "text-[11px] font-semibold text-emerald-600";
+
+      document.getElementById("selectedHotelName").textContent = state.hotel.name;
+      document.getElementById("selectedHotelAddress").textContent = state.hotel.address;
+      document.getElementById("selectedHotelCoords").textContent = `GPS: ${formatGPSCoordinates(state.hotel.lat, state.hotel.lng)}`;
+      document.getElementById("hotelSourceTag").textContent = "✓ Verified Successfully";
+      updateCurrencyBadge();
+
+      state.random.mapDataUrl = Number.isFinite(state.hotel.lat) && Number.isFinite(state.hotel.lng)
+        ? await generateStaticMapDataURL(state.hotel.lat, state.hotel.lng, state.hotel.name)
+        : null;
+
+      renderVoucher();
+      if (showNotification) {
+        showToast(`Selected "${state.hotel.name}" (${state.currency})`);
+      }
+    }
+
+    async function generateStaticMapDataURL(lat, lng, hotelName) {
+      const width = 720;
+      const height = 165;
+      const zoom = 15;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+
+      // Clean map base background
+      ctx.fillStyle = "#f2efe9";
+      ctx.fillRect(0, 0, width, height);
+
+      const n = Math.pow(2, zoom);
+      const exactX = ((lng + 180) / 360) * n;
+      const latRad = (lat * Math.PI) / 180;
+      const exactY = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+
+      const centerTileX = Math.floor(exactX);
+      const centerTileY = Math.floor(exactY);
+      const offsetX = (exactX - centerTileX) * 256;
+      const offsetY = (exactY - centerTileY) * 256;
+
+      // API-key-free OpenStreetMap-derived tile providers.
+      // CARTO and Esri were removed because they may display API-key watermarks.
+      // OpenStreetMap France HOT is tried first; OpenStreetMap Germany is fallback.
+      const tileProviders = [
+        (z, x, y) => `https://a.tile.openstreetmap.fr/hot/${z}/${x}/${y}.png`,
+        (z, x, y) => `https://tile.openstreetmap.de/${z}/${x}/${y}.png`
+      ];
+
+      function loadTileWithFallback(z, x, y, providerIdx = 0) {
+        return new Promise((resolve) => {
+          if (providerIdx >= tileProviders.length) {
+            resolve(null);
+            return;
+          }
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = async () => {
+            if (!img.naturalWidth || !img.naturalHeight) {
+              loadTileWithFallback(z, x, y, providerIdx + 1).then(resolve);
+              return;
+            }
+            try {
+              if (typeof img.decode === "function") await img.decode();
+              resolve(img);
+            } catch (_) {
+              loadTileWithFallback(z, x, y, providerIdx + 1).then(resolve);
+            }
+          };
+          img.onerror = () => {
+            loadTileWithFallback(z, x, y, providerIdx + 1).then(resolve);
+          };
+          img.src = tileProviders[providerIdx](z, x, y);
+        });
+      }
+
+      let loadedCount = 0;
+      const tilePromises = [];
+      for (let dx = -2; dx <= 2; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const tx = centerTileX + dx;
+          const ty = centerTileY + dy;
+          const drawX = width / 2 - offsetX + dx * 256;
+          const drawY = height / 2 - offsetY + dy * 256;
+
+          tilePromises.push(
+            loadTileWithFallback(zoom, tx, ty).then((img) => {
+              if (img) {
+                try {
+                  ctx.drawImage(img, drawX, drawY, 256, 256);
+                  loadedCount++;
+                } catch (_) {}
+              }
+            })
+          );
+        }
+      }
+
+      await Promise.all(tilePromises);
+
+      // Clean vector street grid fallback if external tile servers are blocked or unreachable
+      if (loadedCount === 0) {
+        ctx.fillStyle = "#f4f3ef";
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = "#dce9d5";
+        ctx.fillRect(40, 20, 140, 75);
+        ctx.fillRect(520, 70, 160, 80);
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(0, 52); ctx.lineTo(width, 96);
+        ctx.moveTo(0, 128); ctx.lineTo(width, 118);
+        ctx.moveTo(190, 0); ctx.lineTo(230, height);
+        ctx.moveTo(470, 0); ctx.lineTo(445, height);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 84); ctx.lineTo(width, 84);
+        ctx.moveTo(360, 0); ctx.lineTo(360, height);
+        ctx.stroke();
+      }
+
+      const cx = width / 2;
+      const cy = height / 2;
+
+      // Pin shadow
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, 10, 4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.fill();
+
+      // Hotel location pin
+      ctx.fillStyle = "#f97316";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 14, cy - 28, 28, 28, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bed icon inside pin
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(cx - 8, cy - 15, 16, 6);
+      ctx.fillRect(cx - 8, cy - 19, 5, 4);
+
+      // Hotel name callout tag
+      ctx.font = "bold 11px Inter, sans-serif";
+      const labelText = hotelName.length > 28 ? hotelName.slice(0, 26) + "..." : hotelName;
+      const textWidth = ctx.measureText(labelText).width;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+      ctx.beginPath();
+      ctx.roundRect(cx + 18, cy - 23, textWidth + 14, 20, 4);
+      ctx.fill();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = "#b91c1c";
+      ctx.fillText(labelText, cx + 25, cy - 9);
+
+      // Attribution
+      ctx.font = "9px Inter, sans-serif";
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.fillRect(width - 195, height - 16, 195, 16);
+      ctx.fillStyle = "#334155";
+      ctx.fillText("© OpenStreetMap contributors", width - 188, height - 5);
+
+      try {
+        return canvas.toDataURL("image/png");
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function handlePaxCountChange() {
+      const targetCount = parseInt(document.getElementById("paxCountSelect").value, 10) || 1;
+      while (state.guests.length < targetCount) {
+        state.guests.push({
+          title: "Mr.",
+          name: "",
+          type: "Adult"
+        });
+      }
+      if (state.guests.length > targetCount) {
+        state.guests = state.guests.slice(0, targetCount);
+      }
+      state.random.expediaRoomType = pickExpediaRoomForPax(targetCount, state.random.expediaRoomType);
+      renderGuestInputs();
+      renderVoucher();
+    }
+
+    function updateGuestField(index, field, value) {
+      if (state.guests[index]) {
+        state.guests[index][field] = value;
+        if (index === 0 && field === "name") {
+          refreshGuestContactDetails();
+        }
+        updatePaxRuleBadge();
+        renderVoucher();
+      }
+    }
+
+    function renderGuestInputs() {
+      const container = document.getElementById("guestInputsContainer");
+      container.innerHTML = state.guests
+        .map((g, idx) => {
+          const isPrimary = idx === 0;
+          return `
+            <div class="p-2.5 rounded-xl border ${isPrimary ? "border-indigo-200 bg-indigo-50/40" : "border-slate-200 bg-white"} transition">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-bold ${isPrimary ? "text-indigo-700" : "text-slate-500"}">
+                  ${isPrimary ? "★ Primary Guest (Pax 1)" : `Additional Guest (Pax ${idx + 1})`}
+                </span>
+                ${isPrimary ? `<span class="text-[10px] text-slate-400">Title used in Ref 2</span>` : ""}
+              </div>
+              <div class="flex items-center gap-2">
+                ${
+                  isPrimary
+                    ? `<select
+                        onchange="updateGuestField(${idx}, 'title', this.value)"
+                        class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-indigo-500 outline-none cursor-pointer"
+                      >
+                        <option value="Mr." ${g.title === "Mr." ? "selected" : ""}>Mr.</option>
+                        <option value="Mrs." ${g.title === "Mrs." ? "selected" : ""}>Mrs.</option>
+                        <option value="Ms." ${g.title === "Ms." ? "selected" : ""}>Ms.</option>
+                      </select>`
+                    : ""
+                }
+                <input
+                  type="text"
+                  value="${escapeHtml(g.name)}"
+                  oninput="updateGuestField(${idx}, 'name', this.value)"
+                  placeholder="${isPrimary ? "Enter Primary Guest Full Name" : `Enter Guest ${idx + 1} Full Name`}"
+                  class="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
+                />
+                <select
+                  onchange="updateGuestField(${idx}, 'type', this.value)"
+                  class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-indigo-500 outline-none cursor-pointer shrink-0"
+                >
+                  <option value="Adult" ${g.type === "Adult" ? "selected" : ""}>Adult</option>
+                  <option value="Child" ${g.type === "Child" ? "selected" : ""}>Child</option>
+                </select>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      updatePaxRuleBadge();
+    }
+
+    function getPaxStats() {
+      const total = state.guests.length;
+      const adults = state.guests.filter(g => g.type === "Adult").length;
+      const children = state.guests.filter(g => g.type === "Child").length;
+      const roomCount = Math.max(1, Math.ceil(total / 4));
+      const kingBeds = roomCount;
+      return { total, adults, children, kingBeds, roomCount };
+    }
+
+    function updatePaxRuleBadge() {
+      const stats = getPaxStats();
+      if (state.template === "ref1") {
+        document.getElementById("paxRuleSummary").innerHTML = `
+          <span><strong>Expedia Rooms:</strong> ${stats.roomCount} Room${stats.roomCount > 1 ? "s" : ""} · ${escapeHtml(state.random.expediaRoomType)}</span>
+          <span>${stats.adults} Adult${stats.adults !== 1 ? "s" : ""}, ${stats.children} Child${stats.children !== 1 ? "ren" : ""}</span>
+        `;
+      } else {
+        document.getElementById("paxRuleSummary").innerHTML = `
+          <span><strong>MMT Room Rule:</strong> ${stats.roomCount} Room${stats.roomCount > 1 ? "s" : ""} • Max 4 Pax per Room</span>
+          <span>${stats.adults} Adult${stats.adults !== 1 ? "s" : ""}, ${stats.children} Child${stats.children !== 1 ? "ren" : ""}</span>
+        `;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function setTemplate(tpl) {
+      state.template = tpl;
+      ["ref1", "ref2"].forEach(id => {
+        const btn = document.getElementById(`tab-${id}`);
+        if (id === tpl) {
+          btn.className = "tpl-tab py-2.5 px-2 rounded-lg text-xs font-bold transition text-center cursor-pointer bg-white text-slate-900 shadow-sm ring-1 ring-slate-200";
+        } else {
+          btn.className = "tpl-tab py-2.5 px-2 rounded-lg text-xs font-bold transition text-center cursor-pointer text-slate-600 hover:text-slate-900";
+        }
+      });
+      renderVoucher();
+    }
+
+    function renderVoucher() {
+      updatePaxRuleBadge();
+      updateCurrencyBadge();
+      const canvas = document.getElementById("voucherCanvas");
+      if (state.template !== "ref2") state.template = "ref1";
+      if (state.template === "ref1") {
+        canvas.innerHTML = buildExpediaTemplateHTML();
+      } else {
+        canvas.innerHTML = buildMakeMyTripTemplateHTML();
+      }
+    }
+
+    function buildExpediaTemplateHTML() {
+      const cityDisplay = escapeHtml(state.city || "Abu Dhabi");
+      const rangeStr = `${fmtExpediaHeaderDate(state.checkin)} - ${fmtExpediaHeaderDate(state.checkout)}`;
+      const checkinFormatted = fmtExpediaDayDate(state.checkin);
+      const checkoutFormatted = fmtExpediaDayDate(state.checkout);
+      const roomTypeDisplay = escapeHtml(state.random.expediaRoomType);
+
+      const stats = getPaxStats();
+      const expediaRoomBlocksHTML = Array.from({ length: stats.roomCount }, (_, roomIndex) => {
+        const roomGuests = state.guests.slice(roomIndex * 4, roomIndex * 4 + 4);
+        const guestLinesHTML = roomGuests.map((g, guestIndex) => {
+          const absoluteIndex = roomIndex * 4 + guestIndex;
+          const displayName = escapeHtml((g.name || `GUEST ${absoluteIndex + 1}`).toUpperCase());
+          const typeLabel = g.type === "Child" ? "1 child" : "1 adult";
+          return `<div class="leading-[1.6]">${displayName}, ${typeLabel}</div>`;
+        }).join("");
+        return `
+          <div class="mt-3.5 ${roomIndex ? "pt-3 border-t border-[#e5e7eb]" : ""}">
+            <p class="text-[13px] font-bold expedia-heading">Room ${roomIndex + 1} — ${roomTypeDisplay}</p>
+            <p class="text-[12px] font-bold expedia-heading mt-2">Reserved for</p>
+            <div class="text-[12px] font-normal text-[#343b53] mt-0.5">${guestLinesHTML}</div>
+          </div>`;
+      }).join("");
+
+      return `
+        <div class="w-full h-full bg-white expedia-doc">
+          <div class="px-9 pt-7 pb-3.5 border-b border-[#dfe0e4] flex items-center">
+            <div class="flex items-center gap-2">
+              <div class="w-[22px] h-[22px] rounded-[4px] bg-[#fddb32] flex items-center justify-center">
+                <svg class="w-3.5 h-3.5 text-[#191e3b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H8M17 7V16" />
+                </svg>
+              </div>
+              <span class="text-[21px] font-bold tracking-[-0.02em] text-[#191e3b]">Expedia</span>
+            </div>
+          </div>
+
+          <div class="px-[132px] pt-7 pb-12">
+            <h1 class="text-[26px] font-bold expedia-heading leading-[1.2]">
+              Stay in ${cityDisplay}
+            </h1>
+            <p class="text-[12.5px] font-normal text-[#343b53] mt-1">${rangeStr}</p>
+
+            <div class="mt-7">
+              <h2 class="text-[14.5px] font-bold expedia-heading">${escapeHtml(state.hotel.name)}</h2>
+              <p class="text-[12px] font-normal text-[#343b53] mt-1.5">Confirmation: ${state.random.expediaConfirmation}</p>
+              <p class="text-[12px] font-normal text-[#343b53] mt-1">Expedia itinerary: ${state.random.expediaItinerary}</p>
+            </div>
+
+            <div class="mt-7">
+              <h3 class="text-[16px] font-bold expedia-heading">Reservation details</h3>
+              <div class="mt-3">
+                <span class="inline-block bg-[#227948] text-white text-[11px] font-semibold px-2.5 py-[3px] rounded-[4px]">
+                  Booked
+                </span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-8 mt-5 max-w-[440px]">
+                <div>
+                  <p class="text-[13px] font-bold expedia-heading">Check in</p>
+                  <p class="text-[12px] font-normal text-[#343b53] mt-1">${checkinFormatted}</p>
+                  <p class="text-[12px] font-normal text-[#343b53] mt-0.5">2 PM</p>
+                </div>
+                <div>
+                  <p class="text-[13px] font-bold expedia-heading">Check out</p>
+                  <p class="text-[12px] font-normal text-[#343b53] mt-1">${checkoutFormatted}</p>
+                  <p class="text-[12px] font-normal text-[#343b53] mt-0.5">noon</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-7">
+              <h4 class="text-[13px] font-bold expedia-heading">Check in and special instructions</h4>
+              <div class="mt-2 space-y-1.5 text-[12px] font-normal text-[#343b53] leading-[1.48]">
+                <p>Check-in time starts at 2 PM</p>
+                <p>Check-in time ends at 11:30 PM</p>
+                <p>Minimum check-in age is: 21</p>
+                <p class="pt-1">
+                  Front desk staff will greet guests on arrival at the property. Information provided by the property may be translated using automated translation tools.
+                </p>
+                <p class="pt-1">
+                  All guests are required to present a valid government-issued ID card at check-in. A valid passport with local entry stamp or government-issued ID is accepted.
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-7">
+              <h3 class="text-[16px] font-bold expedia-heading">Location</h3>
+              <p class="text-[12px] font-normal text-[#343b53] mt-1.5 leading-[1.45]">
+                ${escapeHtml(state.hotel.address)}
+              </p>
+              ${state.hotel.phone ? `<p class="text-[12px] text-[#343b53] mt-1">Hotel Phone: ${escapeHtml(state.hotel.phone)}</p>` : ""}
+              ${state.hotel.email ? `<p class="text-[12px] text-[#343b53] mt-1">Hotel Email: ${escapeHtml(state.hotel.email)}</p>` : ""}
+            </div>
+
+            <hr class="my-7 border-[#dfe0e4]" />
+
+            <div>
+              <h3 class="text-[16px] font-bold expedia-heading">Room details</h3>
+              <p class="text-[13px] font-semibold expedia-heading mt-1">${stats.roomCount} Room${stats.roomCount > 1 ? "s" : ""} · Maximum 4 guests per room</p>
+              ${expediaRoomBlocksHTML}
+
+              <div class="mt-3.5">
+                <p class="text-[12px] font-bold expedia-heading">Requests</p>
+                <p class="text-[12px] font-normal text-[#343b53] mt-0.5">Nonsmoking</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildMakeMyTripTemplateHTML() {
+      const nights = calculateNights(state.checkin, state.checkout);
+      const bookedOnDate = getBookedOnDateFormatted();
+      const stats = getPaxStats();
+      const currCode = state.currency || "AED";
+      const fxRate = getRateForCurrency(currCode);
+
+      const primary = state.guests[0] || { title: "Mr.", name: "", type: "Adult" };
+      const primaryTitle = escapeHtml(primary.title || "Mr.");
+      const primaryNameRaw = primary.name.trim() || "PRIMARY GUEST";
+
+      const allGuestsUpperCommaList = state.guests
+        .map((g, idx) => (g.name.trim() || `GUEST ${idx + 1}`).toUpperCase())
+        .join(", ");
+
+      const guestEmail = state.random.mmtGuestEmail || generateGuestEmailFromName(primaryNameRaw);
+      const guestPhone = state.random.mmtGuestPhone || generateRandomIndianPhone();
+
+      const filledStars = "★".repeat(state.random.mmtStars);
+      const emptyStars = "★".repeat(5 - state.random.mmtStars);
+
+      const totalLocal = Math.round(state.random.amountAED * fxRate);
+      const applePayLocal = Math.max(1, Math.round(70 * fxRate));
+      const walletLocal = Math.max(0, totalLocal - applePayLocal);
+
+      const totalFormatted = formatCurrencyValue(totalLocal, currCode, 0);
+      const walletFormatted = formatCurrencyValue(walletLocal, currCode, 0);
+      const applePayFormatted = formatCurrencyValue(applePayLocal, currCode, 0);
+      const extraFeeFormatted = formatCurrencyValue(Math.round(30 * fxRate), currCode, 0);
+
+      const regionBadge = currCode === "INR" ? "INDIA" : currCode === "USD" ? "USA" : currCode === "GBP" ? "UK" : currCode;
+
+      const childSummary = stats.children > 0
+        ? `, ${stats.children} Child${stats.children > 1 ? "ren" : ""}`
+        : "";
+
+      const icons = {
+        phone: `<svg class="w-3.5 h-3.5 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>`,
+        mail: `<svg class="w-3.5 h-3.5 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`,
+        calendar: `<svg class="w-4 h-4 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+        guests: `<svg class="w-4 h-4 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>`,
+        door: `<svg class="w-4 h-4 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 21h16M6 21V5a2 2 0 012-2h8a2 2 0 012 2v16"/><circle cx="14" cy="12" r="1" fill="currentColor"/></svg>`,
+        roomOnly: `<svg class="w-3.5 h-3.5 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 20h18"/></svg>`,
+        bed: `<svg class="w-3.5 h-3.5 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v11m0-4h18m0 4v-8a2 2 0 00-2-2H8v6"/><circle cx="6.5" cy="10.5" r="1.5"/></svg>`,
+        wallet: `<svg class="w-4 h-4 text-[#6b7280] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16 12h.01M2 10h20"/></svg>`
+      };
+
+      const curvedStampSVG = `
+        <div class="mmt-stamp-wrapper shrink-0 mr-1">
+          <svg width="110" height="80" viewBox="0 0 140 100">
+            <defs>
+              <path id="topArc" d="M 24,42 A 48,34 0 0,1 116,42" />
+              <path id="bottomArc" d="M 28,62 A 46,32 0 0,0 112,62" />
+            </defs>
+            <text fill="#1b7a43" font-size="8.5" font-weight="700" letter-spacing="2.2">
+              <textPath href="#topArc" startOffset="50%" text-anchor="middle">THANK YOU</textPath>
+            </text>
+            <text x="70" y="54" fill="#1b7a43" font-size="13.5" font-weight="800" letter-spacing="1.4" text-anchor="middle">
+              CONFIRMED
+            </text>
+            <text fill="#1b7a43" font-size="8.5" font-weight="700" letter-spacing="2.2">
+              <textPath href="#bottomArc" startOffset="50%" text-anchor="middle">THANK YOU</textPath>
+            </text>
+          </svg>
+        </div>
+      `;
+
+      return `
+        <div class="w-full h-full bg-white text-[#1e293b] px-12 py-10" style="font-family: 'Inter', sans-serif;">
+          <div class="flex items-start justify-between">
+            <div>
+              <div class="flex items-center text-[17px] font-extrabold tracking-tight leading-none">
+                <span class="text-[#1e293b]">make</span>
+                <span class="mx-0.5 px-1.5 py-0.5 bg-[#e11d48] text-white rounded text-[15px] italic font-black">my</span>
+                <span class="text-[#1e293b]">trip</span>
+              </div>
+              <div class="text-[8px] font-extrabold tracking-widest text-slate-600 text-right pr-1 mt-0.5">${regionBadge}</div>
+            </div>
+
+            <div class="text-center pt-1">
+              <h1 class="text-[18px] font-bold text-slate-900">Booking Voucher</h1>
+            </div>
+
+            <div class="text-right text-[11px] leading-snug text-slate-600">
+              <p>Booking Id: <strong class="text-slate-900 font-bold">${state.random.mmtBookingId}</strong></p>
+              <p class="mt-0.5">PNR: <strong class="text-slate-900 font-bold">${state.random.mmtPnr}</strong></p>
+              <p class="mt-0.5 text-slate-400">(Booked on ${bookedOnDate})</p>
+            </div>
+          </div>
+
+          <div class="mt-6 border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+            <div class="p-5 bg-slate-50/70 border-b border-slate-200 flex items-start justify-between gap-4">
+              <div>
+                <h2 class="text-[20px] font-extrabold text-slate-900 leading-tight">${escapeHtml(state.hotel.name)}</h2>
+                <div class="text-[13px] tracking-wider mt-1">
+                  <span class="text-slate-800">${filledStars}</span><span class="text-slate-300">${emptyStars}</span>
+                </div>
+                <p class="text-[12px] text-slate-600 mt-1.5">${escapeHtml(state.hotel.address)}</p>
+                <div class="mt-2.5 flex flex-col gap-1.5 text-[12px] text-[#2563eb] font-medium">
+                  ${state.hotel.phone ? `<div class="flex items-center gap-2 leading-5">${icons.phone}<span>${escapeHtml(state.hotel.phone)}</span></div>` : ""}
+                  ${state.hotel.email ? `<div class="flex items-center gap-2 leading-5">${icons.mail}<span>${escapeHtml(state.hotel.email)}</span></div>` : ""}
+                </div>
+              </div>
+
+              ${curvedStampSVG}
+            </div>
+
+            <div class="px-5 py-4 border-b border-slate-200 grid grid-cols-12 items-center">
+              <div class="col-span-4 flex items-center gap-2.5">
+                ${icons.calendar}
+                <span class="text-[13px] font-bold text-slate-900">${nights}-Night Stay</span>
+              </div>
+              <div class="col-span-4">
+                <p class="text-[11px] text-slate-400 font-medium">Check-in</p>
+                <p class="text-[13px] font-bold text-slate-900 mt-0.5">${fmtMMTDate(state.checkin)}</p>
+                <p class="text-[11.5px] text-slate-500 mt-0.5">After 02:00 PM</p>
+              </div>
+              <div class="col-span-4">
+                <p class="text-[11px] text-slate-400 font-medium">Check-out</p>
+                <p class="text-[13px] font-bold text-slate-900 mt-0.5">${fmtMMTDate(state.checkout)}</p>
+                <p class="text-[11.5px] text-slate-500 mt-0.5">Before 12:00 PM</p>
+              </div>
+            </div>
+
+            <div class="px-5 py-4 border-b border-slate-200 grid grid-cols-12 items-start">
+              <div class="col-span-4 flex items-start gap-2.5">
+                <div class="mt-0.5">${icons.guests}</div>
+                <div>
+                  <p class="text-[13px] font-bold text-slate-900">${stats.total} Guest${stats.total > 1 ? "s" : ""}</p>
+                  <p class="text-[11.5px] text-slate-500 mt-0.5">(${stats.adults} Adult${stats.adults !== 1 ? "s" : ""}${childSummary})</p>
+                </div>
+              </div>
+              <div class="col-span-8">
+                <p class="text-[13.5px] font-bold text-slate-900">
+                  ${primaryTitle} ${escapeHtml(primaryNameRaw)}
+                  <span class="text-[11.5px] font-normal text-slate-400 ml-1">(Primary Guest)</span>
+                </p>
+                <p class="text-[12px] text-slate-700 uppercase mt-1 leading-relaxed break-words">
+                  ${escapeHtml(allGuestsUpperCommaList)}
+                </p>
+                <p class="text-[11.5px] text-slate-500 mt-2.5">
+                  ${escapeHtml(guestEmail)}, ${escapeHtml(guestPhone)}
+                </p>
+              </div>
+            </div>
+
+            <div class="px-5 py-4 border-b border-slate-200 grid grid-cols-12 items-start">
+              <div class="col-span-4 flex items-center gap-2.5">
+                ${icons.door}
+                <span class="text-[13px] font-bold text-slate-900">${stats.roomCount} Room${stats.roomCount > 1 ? "s" : ""}</span>
+              </div>
+              <div class="col-span-8">
+                <p class="text-[13.5px] font-bold text-slate-900">${stats.roomCount > 1 ? "One Bedroom Suite With City View × " + stats.roomCount : "One Bedroom Suite With City View"}</p>
+                <p class="text-[11.5px] text-slate-500 mt-1">Maximum 4 guests per room</p>
+                <div class="mt-2 space-y-1.5 text-[12px] text-slate-600">
+                  <div class="flex items-center gap-2">
+                    ${icons.roomOnly}
+                    <span>Room Only</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${icons.bed}
+                    <span>${stats.kingBeds} Kingbed${stats.kingBeds > 1 ? "s" : ""}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${icons.guests}
+                    <span>${stats.adults} Adult${stats.adults !== 1 ? "s" : ""}${childSummary}</span>
+                  </div>
+                </div>
+                <ul class="mt-2.5 space-y-1 text-[12px] text-slate-600 list-disc pl-4">
+                  <li>Early check-in</li>
+                  <li>Free room upgrade</li>
+                  <li>Late check-out</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="px-5 py-4 grid grid-cols-12 items-start">
+              <div class="col-span-4 flex items-center gap-2.5">
+                ${icons.wallet}
+                <span class="text-[13px] font-bold text-slate-900">Paid Amount</span>
+              </div>
+              <div class="col-span-8">
+                <p class="text-[14px] font-extrabold text-slate-900">${totalFormatted}</p>
+                <p class="text-[11.5px] text-slate-500 mt-0.5">
+                  Paid ${walletFormatted} with My Wallet &amp; ${applePayFormatted} with ApplePay
+                </p>
+              </div>
+            </div>
+
+            <div class="bg-[#fef2f2] border-t border-red-100 px-5 py-2.5 flex items-center gap-2 text-[12px] font-semibold text-[#b91c1c]">
+              <svg class="w-3.5 h-3.5 text-[#dc2626] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>This booking is non-refundable. You will not get a refund if you cancel this booking.</span>
+            </div>
+          </div>
+
+          <div class="mt-6">
+            <h3 class="text-[13px] font-bold text-slate-900">Important Information</h3>
+            <ul class="mt-2 space-y-1.5 text-[11.5px] text-slate-600 list-disc pl-4 leading-relaxed">
+              <li>
+                Guests are required to show a photo identification and credit card upon check-in. Passport and any valid Govt IDs are accepted as ID proof(s). Local ids and Non-Govt IDs are not allowed.
+              </li>
+              <li>
+                Property will charge extra ${extraFeeFormatted} for Cleaning Service Fee, Tourism Fee.
+              </li>
+            </ul>
+          </div>
+
+          <div class="mt-6 bg-slate-100 rounded-lg px-5 py-3.5 border border-slate-200/80">
+            <div class="flex items-center gap-2">
+              <div class="flex items-center text-[12px] font-extrabold leading-none">
+                <span class="text-[#1e293b]">make</span>
+                <span class="mx-0.5 px-1 py-0.5 bg-[#e11d48] text-white rounded text-[10px] italic font-black">my</span>
+                <span class="text-[#1e293b]">trip</span>
+              </div>
+              <span class="text-[12.5px] font-bold text-slate-900">MakeMyTrip Support</span>
+            </div>
+            <div class="mt-1.5 flex items-center gap-2 text-[12px] font-semibold text-[#2563eb]">
+              ${icons.phone}
+              <span>+971 80001 80004, +971 600521404</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function downloadVoucherPDF() {
+      const btn = document.getElementById("mainDownloadBtn");
+      const topBtn = document.getElementById("topDownloadBtn");
+      const originalBtnHTML = btn.innerHTML;
+
+      btn.disabled = true;
+      topBtn.disabled = true;
+      btn.innerHTML = `<span>Generating PDF…</span>`;
+
+      let exportHost = null;
+
+      try {
+        if (typeof html2pdf === "undefined") {
+          throw new Error("PDF library could not load. Check your internet connection and try again.");
+        }
+
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+
+        const voucher = document.getElementById("voucherCanvas");
+        if (!voucher) throw new Error("Voucher preview was not found.");
+
+        exportHost = document.createElement("div");
+        exportHost.setAttribute("aria-hidden", "true");
+        exportHost.style.cssText = [
+          "position:fixed",
+          "left:0",
+          "top:0",
+          "width:794px",
+          "min-height:1122px",
+          "margin:0",
+          "padding:0",
+          "background:#ffffff",
+          "z-index:-9999",
+          "pointer-events:none",
+          "overflow:visible",
+          "transform:none"
+        ].join(";");
+
+        const voucherClone = voucher.cloneNode(true);
+        voucherClone.removeAttribute("id");
+        voucherClone.classList.remove("a4-shadow");
+        voucherClone.style.cssText = [
+          "width:794px",
+          "min-width:794px",
+          "max-width:794px",
+          "min-height:1122px",
+          "margin:0",
+          "box-shadow:none",
+          "transform:none",
+          "position:relative",
+          "left:0",
+          "top:0",
+          "background:#ffffff"
+        ].join(";");
+
+        exportHost.appendChild(voucherClone);
+        document.body.appendChild(exportHost);
+
+        const svgStyleAttrs = [
+          "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width",
+          "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset",
+          "stroke-opacity", "opacity", "color", "font-family", "font-size",
+          "font-weight", "font-style", "letter-spacing", "text-anchor",
+          "dominant-baseline", "visibility"
+        ];
+
+        async function svgToPng(svg) {
+          const rect = svg.getBoundingClientRect();
+          const width = Math.max(1, Math.round(rect.width || parseFloat(getComputedStyle(svg).width) || 24));
+          const height = Math.max(1, Math.round(rect.height || parseFloat(getComputedStyle(svg).height) || 24));
+          const clone = svg.cloneNode(true);
+          const originalNodes = [svg, ...svg.querySelectorAll("*")];
+          const cloneNodes = [clone, ...clone.querySelectorAll("*")];
+
+          originalNodes.forEach((sourceNode, index) => {
+            const targetNode = cloneNodes[index];
+            const computed = getComputedStyle(sourceNode);
+            svgStyleAttrs.forEach((attr) => {
+              const value = computed.getPropertyValue(attr);
+              if (value && value !== "initial" && value !== "normal") {
+                targetNode.setAttribute(attr, value);
+              }
+            });
+            targetNode.removeAttribute("class");
+            targetNode.removeAttribute("style");
+          });
+
+          clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          clone.setAttribute("width", String(width * 4));
+          clone.setAttribute("height", String(height * 4));
+          clone.setAttribute("viewBox", svg.getAttribute("viewBox") || `0 0 ${width} ${height}`);
+
+          const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], {
+            type: "image/svg+xml;charset=utf-8"
+          });
+          const objectUrl = URL.createObjectURL(svgBlob);
+          try {
+            const image = new Image();
+            image.src = objectUrl;
+            await new Promise((resolve, reject) => {
+              image.onload = resolve;
+              image.onerror = () => reject(new Error("Could not rasterize a voucher icon."));
+            });
+            const canvas = document.createElement("canvas");
+            canvas.width = width * 4;
+            canvas.height = height * 4;
+            const context = canvas.getContext("2d");
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL("image/png");
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+        }
+
+        const cloneSvgs = Array.from(voucherClone.querySelectorAll("svg"));
+        for (const svg of cloneSvgs) {
+          const pngUrl = await svgToPng(svg);
+          const replacement = document.createElement("img");
+          const rect = svg.getBoundingClientRect();
+          replacement.src = pngUrl;
+          replacement.alt = "";
+          const iconWidth = Math.max(1, rect.width || 24);
+          const iconHeight = Math.max(1, rect.height || 24);
+          const svgComputedStyle = getComputedStyle(svg);
+          replacement.className = svg.getAttribute("class") || "";
+          replacement.width = Math.ceil(iconWidth);
+          replacement.height = Math.ceil(iconHeight);
+          replacement.style.cssText = [
+            "display:inline-block",
+            `width:${iconWidth}px`,
+            `height:${iconHeight}px`,
+            `min-width:${iconWidth}px`,
+            `min-height:${iconHeight}px`,
+            `max-width:none`,
+            `max-height:none`,
+            "flex:0 0 auto",
+            "flex-shrink:0",
+            "object-fit:fill",
+            `vertical-align:${svgComputedStyle.verticalAlign || "middle"}`
+          ].join(";");
+          svg.replaceWith(replacement);
+        }
+
+        const images = Array.from(voucherClone.querySelectorAll("img"));
+        await Promise.all(images.map(async (img) => {
+          if (img.complete) {
+            if (img.decode) {
+              try { await img.decode(); } catch (_) {}
+            }
+            return;
+          }
+          await new Promise((resolve) => {
+            img.addEventListener("load", resolve, { once: true });
+            img.addEventListener("error", resolve, { once: true });
+          });
+        }));
+
+        const primaryGuest = (state.guests[0]?.name || "Guest").trim().replace(/[^a-zA-Z0-9]+/g, "_");
+        const tplLabel = state.template === "ref1" ? "Expedia" : "MakeMyTrip";
+        const fileName = `${tplLabel}_${primaryGuest}_Voucher.pdf`;
+
+        const captureHeight = Math.max(1122, voucherClone.scrollHeight || 1122);
+
+        await html2pdf().set({
+          margin: 0,
+          filename: fileName,
+          image: { type: "jpeg", quality: 0.98 },
+          html2canvas: {
+            scale: 300 / 96,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: "#ffffff",
+            logging: false,
+            x: 0,
+            y: 0,
+            width: 794,
+            height: captureHeight,
+            windowWidth: 794,
+            windowHeight: captureHeight,
+            scrollX: 0,
+            scrollY: 0
+          },
+          jsPDF: {
+            unit: "mm",
+            format: "a4",
+            orientation: "portrait",
+            compress: true
+          },
+          pagebreak: { mode: [] }
+        }).from(voucherClone).save();
+
+        showToast("300 DPI PDF downloaded successfully.");
+      } catch (err) {
+        console.error("PDF generation error:", err);
+        showToast("PDF download failed: " + (err.message || "Please try again."));
+      } finally {
+        if (exportHost && exportHost.parentNode) {
+          exportHost.parentNode.removeChild(exportHost);
+        }
+        btn.disabled = false;
+        topBtn.disabled = false;
+        btn.innerHTML = originalBtnHTML;
+      }
+    }
+
+    function adjustPreviewScale() {
+      const stage = document.querySelector(".preview-stage");
+      const scaler = document.getElementById("previewScaler");
+      if (!stage || !scaler) return;
+
+      const availableWidth = stage.clientWidth - 32;
+      const a4Width = 794;
+      if (availableWidth < a4Width) {
+        const scale = Math.max(0.4, availableWidth / a4Width);
+        scaler.style.transform = `scale(${scale})`;
+        scaler.style.height = `${1122 * scale}px`;
+      } else {
+        scaler.style.transform = "scale(1)";
+        scaler.style.height = "auto";
+      }
+    }
+
+    let toastTimeout;
+    function showToast(msg) {
+      const box = document.getElementById("toastBox");
+      document.getElementById("toastMessage").textContent = msg;
+      box.classList.remove("hidden");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.add("hidden");
+      }, 3200);
+    }
+
+    document.getElementById("checkinInput").addEventListener("change", (e) => {
+      state.checkin = e.target.value;
+      if (parseLocalDate(state.checkout) <= parseLocalDate(state.checkin)) {
+        const nextDay = parseLocalDate(state.checkin);
+        nextDay.setDate(nextDay.getDate() + 1);
+        state.checkout = nextDay.toISOString().split("T")[0];
+        document.getElementById("checkoutInput").value = state.checkout;
+      }
+      renderVoucher();
+    });
+
+    document.getElementById("checkoutInput").addEventListener("change", (e) => {
+      state.checkout = e.target.value;
+      renderVoucher();
+    });
+
+    let cityDebounce;
+    document.getElementById("cityInput").addEventListener("input", (e) => {
+      state.city = e.target.value.trim() || "Abu Dhabi";
+      state.currency = detectCurrencyFromCountryAndAddress("", "", state.city);
+      renderVoucher();
+      clearTimeout(cityDebounce);
+      cityDebounce = setTimeout(() => {
+        fetchRandomHotelForCity(false);
+      }, 750);
+    });
+
+    window.addEventListener("resize", adjustPreviewScale);
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      regenerateRandomData(true);
+      renderGuestInputs();
+      loadLiveExchangeRates();
+      state.random.mapDataUrl = Number.isFinite(state.hotel.lat) && Number.isFinite(state.hotel.lng)
+        ? await generateStaticMapDataURL(state.hotel.lat, state.hotel.lng, state.hotel.name)
+        : null;
+      renderVoucher();
+      adjustPreviewScale();
+    });
+  </script>
+</body>
+</html>
